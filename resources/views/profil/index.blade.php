@@ -335,7 +335,7 @@
 
                 {{-- Devise --}}
                 <div>
-                    <label class="block text-xs font-semibold text-[#1F2937] mb-1.5 uppercase tracking-wide">Devise d'affichage</label>
+                    <label for="devise" class="block text-xs font-semibold text-[#1F2937] mb-1.5 uppercase tracking-wide">Devise d'affichage</label>
                     @php
                         $devises = [
                             'FCFA'=>'FCFA - Franc CFA (XOF)','EUR'=>'EUR - Euro (€)',
@@ -344,7 +344,7 @@
                             'TND'=>'TND - Dinar tunisien','NGN'=>'NGN - Naira nigérian','GHS'=>'GHS - Cedi ghanéen',
                         ];
                     @endphp
-                    <select name="devise" class="w-full px-3 py-2.5 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:border-[#002452] bg-white">
+                    <select id="devise" name="devise" class="w-full px-3 py-2.5 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:border-[#002452] bg-white">
                         @foreach($devises as $code => $label)
                         <option value="{{ $code }}" {{ ($user->devise ?? 'FCFA') === $code ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
@@ -464,12 +464,13 @@
                     </div>
                     <div>
                         <input type="hidden" name="notifs_email" :value="notifs ? '1' : '0'" />
-                        <div @click="notifs = !notifs"
+                        <button type="button" role="switch" :aria-checked="notifs.toString()" aria-label="Notifications par email"
+                             @click="notifs = !notifs"
                              :class="notifs ? 'bg-[#006c49]' : 'bg-[#D1D5DB]'"
                              class="w-11 h-6 rounded-full transition-colors duration-200 relative cursor-pointer">
                             <div :class="notifs ? 'translate-x-5' : 'translate-x-1'"
                                  class="absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200"></div>
-                        </div>
+                        </button>
                     </div>
                 </div>
 
@@ -481,7 +482,8 @@
                             <p class="text-xs text-[#9CA3AF]">Email envoyé ce jour du mois</p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <input type="number" name="jour_bilan_email"
+                            <label class="sr-only" for="jour_bilan_email">Jour du récapitulatif mensuel</label>
+                            <input id="jour_bilan_email" type="number" name="jour_bilan_email"
                                    value="{{ old('jour_bilan_email', $jourBilan) }}"
                                    min="1" max="28"
                                    class="w-16 px-2 py-1.5 text-center border border-[#E5E7EB] rounded-lg text-sm font-bold text-[#002452] focus:outline-none focus:border-[#002452]" />
@@ -499,12 +501,13 @@
                     </div>
                     <div>
                         <input type="hidden" name="mode_discret" :value="discret ? '1' : '0'" />
-                        <div @click="discret = !discret"
+                        <button type="button" role="switch" :aria-checked="discret.toString()" aria-label="Mode discret"
+                             @click="discret = !discret"
                              :class="discret ? 'bg-[#002452]' : 'bg-[#D1D5DB]'"
                              class="w-11 h-6 rounded-full transition-colors duration-200 relative cursor-pointer">
                             <div :class="discret ? 'translate-x-5' : 'translate-x-1'"
                                  class="absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200"></div>
-                        </div>
+                        </button>
                     </div>
                 </div>
             </div>

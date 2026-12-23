@@ -1,4 +1,4 @@
-﻿<x-layouts.app titre="Logs - {{ $user->full_name }}">
+﻿<x-layouts.app title="Logs" pageTitle="Logs — {{ $user->full_name }}">
 
 <div class="flex items-center gap-3 mb-6">
     <a href="{{ route('admin.index') }}" class="p-2 rounded-lg hover:bg-[#F3F4F6] transition-colors text-[#6B7280]">

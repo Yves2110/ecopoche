@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\Dette;
 use App\Models\User;
+use App\Services\AlerteConseilsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -16,10 +17,10 @@ class EcheanceDette extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public function __construct(
-        public User   $user,
-        public Dette  $dette,
+        public User $user,
+        public Dette $dette,
         public string $situation,  // 'proche' ou 'depassee'
-        public int    $jours,       // jours restants (positif) ou de retard (négatif)
+        public int $jours,       // jours restants (positif) ou de retard (négatif)
     ) {}
 
     /** @return list<string> */
@@ -31,10 +32,10 @@ class EcheanceDette extends Mailable implements ShouldQueue
             default => 'echeance_proche',
         };
 
-        return \App\Services\AlerteConseilsService::pourType($type, [
+        return AlerteConseilsService::pourType($type, [
             'dette_id' => $this->dette->id,
-            'partie'   => $this->dette->partie,
-            'restant'  => (float) $this->dette->montant_restant,
+            'partie' => $this->dette->partie,
+            'restant' => (float) $this->dette->montant_restant,
         ]);
     }
 

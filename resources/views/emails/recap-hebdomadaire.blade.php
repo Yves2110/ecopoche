@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Récapitulatif hebdomadaire - EcoPoche</title>
+<title>Récapitulatif mensuel - EcoPoche</title>
 <style>
   body { margin:0; padding:0; background:#F3F4F6; font-family:'Segoe UI',Arial,sans-serif; color:#1F2937; }
   .wrapper { max-width:600px; margin:32px auto; background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,.08); }
@@ -50,15 +50,15 @@
     <div class="kpi-row">
       <div class="kpi">
         <div class="label">Budget total</div>
-        <div class="value">{{ number_format((int)$budgetTotal, 0, ',', "\u{00A0}") }} FCFA</div>
+        <div class="value">{{ money_plain((int)$budgetTotal) }}</div>
       </div>
       <div class="kpi">
         <div class="label">Dépensé</div>
-        <div class="value">{{ number_format((int)$totalDepenses, 0, ',', "\u{00A0}") }} FCFA</div>
+        <div class="value">{{ money_plain((int)$totalDepenses) }}</div>
       </div>
       <div class="kpi {{ $kpiClass }}">
         <div class="label">Solde restant</div>
-        <div class="value">{{ number_format((int)$solde, 0, ',', "\u{00A0}") }} FCFA</div>
+        <div class="value">{{ money_plain((int)$solde) }}</div>
       </div>
     </div>
 
@@ -69,7 +69,7 @@
     <p style="font-size:11px;color:#6B7280;margin:4px 0 20px">
       {{ $barWidth }}% consommé
       @if($solde < 0)
-        - Budget dépassé de {{ number_format((int)abs($solde), 0, ',', "\u{00A0}") }} FCFA
+        - Budget dépassé de {{ money_plain((int)abs($solde)) }}
       @endif
     </p>
 
@@ -84,7 +84,7 @@
       @foreach($topCategories as $cat)
       <tr>
         <td>{{ $cat['nom'] }}</td>
-        <td style="text-align:right; font-weight:600">{{ number_format((int)$cat['total'], 0, ',', "\u{00A0}") }} FCFA</td>
+        <td style="text-align:right; font-weight:600">{{ money_plain((int)$cat['total']) }}</td>
         <td style="text-align:right; color:#6B7280">{{ $cat['nb'] }}</td>
       </tr>
       @endforeach

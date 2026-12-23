@@ -123,12 +123,12 @@ class RevenusController extends Controller
         ActivityLog::create([
             'user_id' => Auth::id(),
             'action' => 'salaire_copie_mois_precedent',
-            'description' => 'Salaire repris du mois précédent ('.number_format((int) $budget->salaire_fixe, 0, ',', "\u{00A0}").' FCFA).',
+            'description' => 'Salaire repris du mois précédent ('.money_plain((int) $budget->salaire_fixe).').',
             'ip_address' => $request->ip(),
             'meta' => ['mois' => $mois, 'annee' => $annee],
         ]);
 
-        return back()->with('success', 'Salaire repris du mois précédent : '.number_format((int) $budget->salaire_fixe, 0, ',', "\u{00A0}").' FCFA.');
+        return back()->with('success', 'Salaire repris du mois précédent : '.money((int) $budget->salaire_fixe).'.');
     }
 
     public function storeRevenu(Request $request)
@@ -185,7 +185,7 @@ class RevenusController extends Controller
 
         $taux = (int) ($user->quota_taux ?? 30);
 
-        return back()->with('success', 'Revenu ajouté. Dépensable ce mois : '.number_format($revenu->montant_quota, 0, ',', ' ').' FCFA ('.$taux.'%) · Réserve : '.number_format($revenu->montant_dispo, 0, ',', ' ').' FCFA ('.(100 - $taux).'%).');
+        return back()->with('success', 'Revenu ajouté. Dépensable ce mois : '.money($revenu->montant_quota).' ('.$taux.'%) · Réserve : '.money($revenu->montant_dispo).' ('.(100 - $taux).'%).');
     }
 
     public function updateRevenu(Request $request, Revenu $revenu)
@@ -268,7 +268,7 @@ class RevenusController extends Controller
         $reserveRestante = (float) $log->reserve_restante;
 
         if ($data['montant'] > $reserveRestante) {
-            return back()->withErrors(['montant' => 'Montant supérieur à la réserve disponible ('.number_format($reserveRestante, 0, ',', ' ').' FCFA).']);
+            return back()->withErrors(['montant' => 'Montant supérieur à la réserve disponible ('.money($reserveRestante).').']);
         }
 
         $log->update([
@@ -278,7 +278,7 @@ class RevenusController extends Controller
 
         AlerteService::analyserBudget($user, $budget->fresh());
 
-        return back()->with('success', number_format($data['montant'], 0, ',', ' ').' FCFA débloqués de la réserve.');
+        return back()->with('success', money($data['montant']).' débloqués de la réserve.');
     }
 
     public function destroyRevenu(Revenu $revenu)

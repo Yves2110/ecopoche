@@ -8,7 +8,8 @@ use Illuminate\Console\Command;
 
 class VerifierEcheancesDettes extends Command
 {
-    protected $signature   = 'ecopoche:verifier-echeances-dettes';
+    protected $signature = 'ecopoche:verifier-echeances-dettes';
+
     protected $description = 'Analyse les échéances des emprunts & prêts et notifie les utilisateurs concernés';
 
     public function handle(): void
@@ -21,6 +22,6 @@ class VerifierEcheancesDettes extends Command
             $totalAlertes += $nb;
         }
 
-        $this->info("Vérification terminée. {$totalAlertes} alerte(s) créée(s) sur " . $users->count() . " utilisateur(s).");
+        $this->info("Vérification terminée. {$totalAlertes} alerte(s) créée(s) sur ".$users->count().' utilisateur(s).');
     }
 }

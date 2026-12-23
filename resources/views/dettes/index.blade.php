@@ -50,7 +50,7 @@
             <span class="material-symbols-outlined" style="color: {{ $couleurMain }}">{{ $isEmprunt ? 'arrow_downward' : 'arrow_upward' }}</span>
         </div>
         <p class="kpi-label">{{ $libelleLong }}</p>
-        <p class="kpi-value" style="color: {{ $couleurMain }}">{{ number_format((int)$statsType['restant'], 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value" style="color: {{ $couleurMain }}">{{ money((int)$statsType['restant']) }}</p>
     </div>
     <div class="kpi-card">
         <div class="flex justify-between items-start mb-3">
@@ -71,7 +71,7 @@
             <span class="material-symbols-outlined text-[#6B7280]">paid</span>
         </div>
         <p class="kpi-label">Total initial</p>
-        <p class="kpi-value">{{ number_format((int)$statsType['total'], 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value">{{ money((int)$statsType['total']) }}</p>
     </div>
 </div>
 
@@ -98,7 +98,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-[#374151] mb-1">Montant (FCFA)</label>
+                    <label class="block text-xs font-semibold text-[#374151] mb-1">Montant ({{ devise() }})</label>
                     <input type="number" name="montant_initial" required min="1" step="1"
                            value="{{ old('montant_initial') }}"
                            class="w-full border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#002452]/30">
@@ -193,9 +193,9 @@
                     <div class="text-right shrink-0">
                         <p class="text-[10px] text-[#6B7280] uppercase font-semibold">Restant</p>
                         <p class="text-base font-bold" style="color: {{ $couleurMain }}">
-                            {{ number_format((int)$d->montant_restant, 0, ',', "\u{00A0}") }}
+                            {{ money((int)$d->montant_restant) }}
                         </p>
-                        <p class="text-[10px] text-[#9CA3AF]">/ {{ number_format((int)$d->montant_initial, 0, ',', "\u{00A0}") }} FCFA</p>
+                        <p class="text-[10px] text-[#9CA3AF]">/ {{ number_format((int)$d->montant_initial) }}</p>
                     </div>
                 </div>
 
@@ -284,11 +284,11 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-[#0C4A6E] mb-1">Montant (FCFA)</label>
+                        <label class="block text-xs font-semibold text-[#0C4A6E] mb-1">Montant ({{ devise() }})</label>
                         <input type="number" name="montant" id="modalMontant" required min="1" step="1"
                                class="w-full rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0891B2]/35"
                                style="border: 1px solid #0891B2;">
-                        <p class="text-[11px] text-[#475569] mt-1">Maximum : <span id="modalRestant" class="font-semibold text-[#0C4A6E]"></span> FCFA</p>
+                        <p class="text-[11px] text-[#475569] mt-1">Maximum : <span id="modalRestant" class="font-semibold text-[#0C4A6E]"></span></p>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2">
@@ -355,7 +355,7 @@ function ouvrirPaiement(detteId, partie, restant, type) {
 
     form.action = '/dettes/' + detteId + '/remboursement';
     document.getElementById('modalTitre').textContent = (isEmprunt ? 'Rembourser' : 'Marquer reçu');
-    document.getElementById('modalSubtitle').textContent = partie + ' · Restant ' + new Intl.NumberFormat('fr-FR').format(restant) + ' FCFA';
+    document.getElementById('modalSubtitle').textContent = partie + ' · Restant ' + window.ecopocheMoney(restant);
     document.getElementById('modalRestant').textContent = new Intl.NumberFormat('fr-FR').format(restant);
     document.getElementById('modalMontant').max = restant;
     document.getElementById('modalMontant').value = '';

@@ -12,7 +12,7 @@ class Alerte extends Model
     ];
 
     protected $casts = [
-        'meta'  => 'array',
+        'meta' => 'array',
         'lu_at' => 'datetime',
     ];
 

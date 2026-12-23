@@ -152,7 +152,10 @@ class DashboardController extends Controller
         $epargne_salaire_pct = (int) ($user->epargne_salaire_pct ?? 0);
 
         // Stats Emprunts & Prêts (sommes des restants pour les opérations non soldées)
-        $dettesActives = $user->dettes()->where('statut', '!=', 'solde')->with('remboursements')->get();
+        $dettesActives = $user->dettes()->where('statut', '!=', 'solde')
+            ->with('remboursements')
+            ->withSum('remboursements as remboursements_sum_montant', 'montant')
+            ->get();
         $emprunts = $dettesActives->where('type', 'emprunt');
         $prets = $dettesActives->where('type', 'pret');
         // Insights vs période précédente

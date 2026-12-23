@@ -4,7 +4,7 @@
  * Laragon (et certains hôtes) injectent DB_DATABASE dans l'environnement système,
  * ce qui empêche le .env de prendre le dessus. On force la lecture depuis .env.
  */
-$envFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . '.env';
+$envFile = dirname(__DIR__).DIRECTORY_SEPARATOR.'.env';
 
 if (! is_readable($envFile)) {
     return;

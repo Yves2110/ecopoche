@@ -59,8 +59,7 @@ class DepensesController extends Controller
             if ($date->gt($finPeriode)) {
                 $date = $finPeriode->copy();
             }
-            $depenses = $depensesQuery->whereDate('date', $date)->orderByDesc('created_at')->get();
-            $totalVue = $depenses->sum('montant');
+            $depensesQuery->whereDate('date', $date)->orderByDesc('created_at');
         } elseif ($vue === 'semaine') {
             $defaultDebut = $estPeriodeCourante ? now()->startOfWeek() : $finPeriode->copy()->startOfWeek();
             $debut = Carbon::parse($request->get('semaine_debut', $defaultDebut->format('Y-m-d')));
@@ -71,12 +70,30 @@ class DepensesController extends Controller
             if ($fin->gt($finPeriode)) {
                 $fin = $finPeriode->copy();
             }
-            $depenses = $depensesQuery->whereBetween('date', [$debut, $fin])->orderBy('date')->get();
-            $totalVue = $depenses->sum('montant');
+            $depensesQuery->whereBetween('date', [$debut, $fin])->orderBy('date');
         } else {
-            $depenses = $depensesQuery->orderByDesc('date')->orderByDesc('created_at')->get();
-            $totalVue = $depenses->sum('montant');
+            $depensesQuery->orderByDesc('date')->orderByDesc('created_at');
         }
+
+        $recherche = trim((string) $request->get('q', ''));
+        $categorieId = $request->get('categorie_id');
+        $filtreImprevue = $request->get('imprevue');
+
+        if ($recherche !== '') {
+            $depensesQuery->where(function ($q) use ($recherche) {
+                $q->where('note', 'like', '%'.$recherche.'%')
+                    ->orWhereHas('categorie', fn ($c) => $c->where('nom', 'like', '%'.$recherche.'%'));
+            });
+        }
+        if ($categorieId) {
+            $depensesQuery->where('categorie_id', (int) $categorieId);
+        }
+        if ($filtreImprevue === '1' || $filtreImprevue === '0') {
+            $depensesQuery->where('imprevue', $filtreImprevue === '1');
+        }
+
+        $totalVue = (clone $depensesQuery)->sum('montant');
+        $depenses = $depensesQuery->paginate(20)->withQueryString();
 
         $depensesPeriode = $budget->depenses()
             ->with('categorie')
@@ -137,6 +154,7 @@ class DepensesController extends Controller
             'vue', 'totalVue', 'totalMois', 'parCategorie', 'soldeRestant',
             'periodeLabel', 'estPeriodeCourante', 'estPeriodePassee', 'estPeriodeFuture',
             'debutPeriode', 'finPeriode',
+            'recherche', 'categorieId', 'filtreImprevue',
         ));
     }
 
@@ -181,7 +199,7 @@ class DepensesController extends Controller
 
         AlerteService::analyserBudget(Auth::user(), $budget->fresh());
 
-        return back()->with('success', 'Dépense de '.number_format($data['montant'], 0, ',', "\u{00A0}").' FCFA enregistrée.');
+        return back()->with('success', 'Dépense de '.money($data['montant']).' enregistrée.');
     }
 
     public function update(Request $request, Depense $depense)

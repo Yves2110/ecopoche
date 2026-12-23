@@ -14,14 +14,19 @@ class EnvoyerRecapHebdomadaire extends Command
 {
     protected $signature = 'ecopoche:recap-hebdomadaire';
 
-    protected $description = 'Envoie le récapitulatif budgétaire hebdomadaire à tous les utilisateurs actifs';
+    protected $description = 'Envoie le récapitulatif budgétaire mensuel aux utilisateurs dont c\'est le jour choisi';
 
     public function handle(): void
     {
         $users = User::where('is_active', true)->where('notifs_email', true)->get();
         $count = 0;
+        $jour = (int) now()->day;
 
         foreach ($users as $user) {
+            if ((int) ($user->jour_bilan_email ?? 1) !== $jour) {
+                continue;
+            }
+
             $periode = BudgetPeriodService::resolvePeriode($user);
             $budget = Budget::where('user_id', $user->id)
                 ->where('mois', $periode['mois'])

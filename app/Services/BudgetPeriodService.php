@@ -26,7 +26,7 @@ class BudgetPeriodService
     public static function resolvePeriode(User $user, ?Carbon $date = null): array
     {
         $date = ($date ?? now())->copy();
-        $d    = self::jourDebut($user);
+        $d = self::jourDebut($user);
 
         if ($d <= 1) {
             return ['mois' => $date->month, 'annee' => $date->year];
@@ -46,7 +46,7 @@ class BudgetPeriodService
      */
     public static function periodePrecedente(int $mois, int $annee): array
     {
-        $ref  = Carbon::createFromDate($annee, $mois, 1)->startOfMonth();
+        $ref = Carbon::createFromDate($annee, $mois, 1)->startOfMonth();
         $prev = $ref->copy()->subMonthNoOverflow();
 
         return ['mois' => $prev->month, 'annee' => $prev->year];
@@ -57,7 +57,7 @@ class BudgetPeriodService
      */
     public static function periodeSuivante(int $mois, int $annee): array
     {
-        $ref  = Carbon::createFromDate($annee, $mois, 1)->startOfMonth();
+        $ref = Carbon::createFromDate($annee, $mois, 1)->startOfMonth();
         $next = $ref->copy()->addMonthNoOverflow();
 
         return ['mois' => $next->month, 'annee' => $next->year];
@@ -80,14 +80,14 @@ class BudgetPeriodService
 
         if ($d <= 1) {
             $debut = Carbon::createFromDate($annee, $mois, 1)->startOfDay();
-            $fin   = $debut->copy()->endOfMonth()->endOfDay();
+            $fin = $debut->copy()->endOfMonth()->endOfDay();
 
             return [$debut, $fin];
         }
 
         $daysInStartMonth = Carbon::createFromDate($annee, $mois, 1)->daysInMonth;
         $debut = Carbon::createFromDate($annee, $mois, min($d, $daysInStartMonth))->startOfDay();
-        $fin   = $debut->copy()->addMonth()->subDay()->endOfDay();
+        $fin = $debut->copy()->addMonth()->subDay()->endOfDay();
 
         return [$debut, $fin];
     }

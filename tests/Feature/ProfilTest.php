@@ -17,9 +17,9 @@ class ProfilTest extends TestCase
     {
         parent::setUp();
         $this->user = User::factory()->create([
-            'is_active'  => true,
+            'is_active' => true,
             'quota_taux' => 30,
-            'devise'     => 'FCFA',
+            'devise' => 'FCFA',
         ]);
         $this->actingAs($this->user);
     }
@@ -33,16 +33,16 @@ class ProfilTest extends TestCase
     {
         $this->put(route('profil.update.infos'), [
             'prenom' => 'Nouveau',
-            'nom'    => 'Nom',
-            'email'  => 'nouveau@ecopoche.com',
+            'nom' => 'Nom',
+            'email' => 'nouveau@ecopoche.com',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('users', [
-            'id'     => $this->user->id,
+            'id' => $this->user->id,
             'prenom' => 'Nouveau',
-            'nom'    => 'Nom',
-            'name'   => 'Nouveau Nom',
-            'email'  => 'nouveau@ecopoche.com',
+            'nom' => 'Nom',
+            'name' => 'Nouveau Nom',
+            'email' => 'nouveau@ecopoche.com',
         ]);
     }
 
@@ -52,8 +52,8 @@ class ProfilTest extends TestCase
 
         $this->put(route('profil.update.infos'), [
             'prenom' => 'Test',
-            'nom'    => 'User',
-            'email'  => 'taken@ecopoche.com',
+            'nom' => 'User',
+            'email' => 'taken@ecopoche.com',
         ])->assertSessionHasErrors('email');
     }
 
@@ -62,8 +62,8 @@ class ProfilTest extends TestCase
         $this->user->update(['password' => Hash::make('ancienmdp')]);
 
         $this->put(route('profil.update.password'), [
-            'current_password'      => 'ancienmdp',
-            'password'              => 'nouveauMdp1!',
+            'current_password' => 'ancienmdp',
+            'password' => 'nouveauMdp1!',
             'password_confirmation' => 'nouveauMdp1!',
         ])->assertRedirect(route('dashboard'));
 
@@ -77,8 +77,8 @@ class ProfilTest extends TestCase
         $this->user->update(['password' => Hash::make('correct')]);
 
         $this->put(route('profil.update.password'), [
-            'current_password'      => 'wrong',
-            'password'              => 'nouveauMdp1!',
+            'current_password' => 'wrong',
+            'password' => 'nouveauMdp1!',
             'password_confirmation' => 'nouveauMdp1!',
         ])->assertSessionHasErrors('current_password');
     }
@@ -86,16 +86,16 @@ class ProfilTest extends TestCase
     private function validPrefsPayload(array $overrides = []): array
     {
         return array_merge([
-            'quota_taux'           => 25,
-            'devise'               => 'EUR',
-            'notifs_email'         => '1',
-            'seuil_attention'      => 65,
-            'seuil_critique'       => 88,
-            'seuil_plafond_cat'    => 75,
+            'quota_taux' => 25,
+            'devise' => 'EUR',
+            'notifs_email' => '1',
+            'seuil_attention' => 65,
+            'seuil_critique' => 88,
+            'seuil_plafond_cat' => 75,
             'objectif_epargne_pct' => 15,
-            'epargne_salaire_pct'  => 10,
-            'jour_bilan_email'     => 5,
-            'mode_discret'         => '0',
+            'epargne_salaire_pct' => 10,
+            'jour_bilan_email' => 5,
+            'mode_discret' => '0',
         ], $overrides);
     }
 
@@ -104,47 +104,47 @@ class ProfilTest extends TestCase
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload())->assertRedirect();
 
         $this->assertDatabaseHas('users', [
-            'id'                   => $this->user->id,
-            'quota_taux'           => 25,
-            'devise'               => 'EUR',
-            'seuil_attention'      => 65,
-            'seuil_critique'       => 88,
-            'seuil_plafond_cat'    => 75,
+            'id' => $this->user->id,
+            'quota_taux' => 25,
+            'devise' => 'EUR',
+            'seuil_attention' => 65,
+            'seuil_critique' => 88,
+            'seuil_plafond_cat' => 75,
             'objectif_epargne_pct' => 15,
-            'epargne_salaire_pct'  => 10,
-            'jour_bilan_email'     => 5,
+            'epargne_salaire_pct' => 10,
+            'jour_bilan_email' => 5,
         ]);
     }
 
     public function test_quota_taux_must_be_between_0_and_100(): void
     {
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload(['quota_taux' => 150]))
-             ->assertSessionHasErrors('quota_taux');
+            ->assertSessionHasErrors('quota_taux');
     }
 
     public function test_seuil_critique_must_be_greater_than_seuil_attention(): void
     {
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload([
             'seuil_attention' => 80,
-            'seuil_critique'  => 70,
+            'seuil_critique' => 70,
         ]))->assertSessionHasErrors('seuil_critique');
     }
 
     public function test_jour_bilan_must_be_between_1_and_28(): void
     {
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload(['jour_bilan_email' => 31]))
-             ->assertSessionHasErrors('jour_bilan_email');
+            ->assertSessionHasErrors('jour_bilan_email');
     }
 
     public function test_objectif_epargne_pct_max_80(): void
     {
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload(['objectif_epargne_pct' => 90]))
-             ->assertSessionHasErrors('objectif_epargne_pct');
+            ->assertSessionHasErrors('objectif_epargne_pct');
     }
 
     public function test_epargne_salaire_pct_max_50(): void
     {
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload(['epargne_salaire_pct' => 60]))
-             ->assertSessionHasErrors('epargne_salaire_pct');
+            ->assertSessionHasErrors('epargne_salaire_pct');
     }
 }

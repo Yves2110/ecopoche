@@ -1,16 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
-
-// Récapitulatif hebdomadaire : chaque lundi à 8h00
+// Récapitulatif mensuel : chaque jour à 8h00, filtré par jour_bilan_email
 Schedule::command('ecopoche:recap-hebdomadaire')
-    ->weeklyOn(1, '08:00')
+    ->dailyAt('08:00')
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('ecopoche:recap-hebdomadaire a échoué'));
 

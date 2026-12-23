@@ -17,14 +17,14 @@
     <div class="flex items-center gap-2">
         <a href="{{ route($routeName, array_merge($routeParams, ['mois' => $prec['mois'], 'annee' => $prec['annee']])) }}"
            class="p-1.5 rounded-lg border border-[#E5E7EB] hover:bg-gray-50 transition-colors"
-           title="Période précédente">
-            <span class="material-symbols-outlined text-[#002452]">chevron_left</span>
+           title="Période précédente" aria-label="Période précédente">
+            <span class="material-symbols-outlined text-[#002452]" aria-hidden="true">chevron_left</span>
         </a>
         <span class="text-base font-bold text-[#1F2937] min-w-32 text-center">{{ $periodeLabel }}</span>
         <a href="{{ route($routeName, array_merge($routeParams, ['mois' => $next['mois'], 'annee' => $next['annee']])) }}"
            class="p-1.5 rounded-lg border border-[#E5E7EB] hover:bg-gray-50 transition-colors"
-           title="Période suivante">
-            <span class="material-symbols-outlined text-[#002452]">chevron_right</span>
+           title="Période suivante" aria-label="Période suivante">
+            <span class="material-symbols-outlined text-[#002452]" aria-hidden="true">chevron_right</span>
         </a>
     </div>
     @if($showCurrentLink)

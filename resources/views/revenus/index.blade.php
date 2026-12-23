@@ -44,11 +44,11 @@
             @endif
         </div>
         <p class="kpi-label">Salaire fixe</p>
-        <p class="kpi-value">{{ number_format((int)$budget->salaire_fixe, 0, ',', ' ') }} FCFA</p>
+        <p class="kpi-value">{{ money((int)$budget->salaire_fixe) }}</p>
         @if($epargnesSalairePct > 0)
         <p class="text-[10px] text-[#006c49] font-semibold mt-1 flex items-center gap-1">
             <span class="material-symbols-outlined text-xs">savings</span>
-            {{ $epargnesSalairePct }}% épargné → {{ number_format((int)$epargneSalaire, 0, ',', ' ') }} FCFA/mois
+            {{ $epargnesSalairePct }}% épargné → {{ money((int)$epargneSalaire) }}/mois
         </p>
         @endif
     </div>
@@ -62,7 +62,7 @@
             @endif
         </div>
         <p class="kpi-label text-[#006c49]">Salaire dépensable</p>
-        <p class="kpi-value text-[#006c49]">{{ number_format((int)$salaireDisponible, 0, ',', ' ') }} FCFA</p>
+        <p class="kpi-value text-[#006c49]">{{ money((int)$salaireDisponible) }}</p>
     </div>
 
     {{-- Réserve bonus/extras --}}
@@ -72,7 +72,7 @@
             <span class="text-[10px] bg-[#ede9fe] text-[#5b21b6] font-bold px-2 py-0.5 rounded-full">Réserve bonus</span>
         </div>
         <p class="kpi-label text-[#5b21b6]">Réserve bonus / extras</p>
-        <p class="kpi-value text-[#5b21b6]">{{ number_format((int)($soldeReserve ?? $totalReserve), 0, ',', ' ') }} FCFA</p>
+        <p class="kpi-value text-[#5b21b6]">{{ money((int)($soldeReserve ?? $totalReserve)) }}</p>
     </div>
 
     {{-- Total épargne : salaire + bonus réserve --}}
@@ -82,9 +82,9 @@
             <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">Total réserve</span>
         </div>
         <p class="kpi-label text-[#006c49]">Épargne totale du mois</p>
-        <p class="kpi-value text-[#006c49]">{{ number_format((int)($epargneSalaire + $totalReserve), 0, ',', ' ') }} FCFA</p>
+        <p class="kpi-value text-[#006c49]">{{ money((int)($epargneSalaire + $totalReserve)) }}</p>
         @if($epargneSalaire > 0 && $totalReserve > 0)
-        <p class="text-[10px] text-[#6B7280] mt-1">Salaire {{ number_format((int)$epargneSalaire, 0, ',', ' ') }} + Bonus {{ number_format((int)$totalReserve, 0, ',', ' ') }}</p>
+        <p class="text-[10px] text-[#6B7280] mt-1">Salaire {{ money((int)$epargneSalaire) }} + Bonus {{ number_format((int)$totalReserve) }}</p>
         @endif
     </div>
 </div>
@@ -104,9 +104,9 @@
                 @csrf
                 @method('POST')
                 <div class="flex-1 min-w-48">
-                    <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant (FCFA)</label>
+                    <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant ({{ devise() }})</label>
                     <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden focus-within:border-[#002452] focus-within:ring-2 focus-within:ring-blue-100 bg-white">
-                        <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">FCFA</span>
+                        <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">{{ devise() }}</span>
                         <input type="number" name="salaire_fixe" min="0" step="1"
                                value="{{ old('salaire_fixe', (int)$budget->salaire_fixe) }}"
                                inputmode="numeric" pattern="[0-9]*"
@@ -147,8 +147,8 @@
                     </div>
                 </div>
                 <div class="text-right flex-shrink-0">
-                    <p class="font-headline font-bold text-[#006c49] text-base">{{ number_format((int)$epargneSalaire, 0, ',', ' ') }} FCFA</p>
-                    <p class="text-[10px] text-[#6B7280]">Disponible : {{ number_format((int)$salaireDisponible, 0, ',', ' ') }} FCFA</p>
+                    <p class="font-headline font-bold text-[#006c49] text-base">{{ number_format((int)$epargneSalaire) }}</p>
+                    <p class="text-[10px] text-[#6B7280]">Disponible : {{ money((int)$salaireDisponible) }}</p>
                 </div>
             </div>
             @elseif($epargnesSalairePct === 0)
@@ -199,9 +199,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant brut (FCFA)</label>
+                    <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant brut ({{ devise() }})</label>
                     <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden focus-within:border-[#002452] focus-within:ring-2 focus-within:ring-blue-100 bg-white">
-                        <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">FCFA</span>
+                        <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">{{ devise() }}</span>
                         <input type="number" name="montant_brut" min="1" step="1"
                                x-model="montant"
                                @input="montant = Math.floor(montant); quota = Math.round(montant * taux / 100); dispo = montant - quota"
@@ -215,11 +215,11 @@
                 <div x-show="montant > 0" class="grid grid-cols-2 gap-3 p-3 bg-[#F8FAFC] rounded-lg border border-[#E5E7EB]">
                     <div class="text-center">
                         <p class="text-[10px] font-bold uppercase text-[#006c49] tracking-wide">Dépensable ({{ $quotaTaux }}%)</p>
-                        <p class="font-headline font-bold text-sm text-[#006c49]" x-text="Number(quota).toLocaleString('fr-FR') + ' FCFA'"></p>
+                        <p class="font-headline font-bold text-sm text-[#006c49]" x-text="window.ecopocheMoney(quota)"></p>
                     </div>
                     <div class="text-center border-l border-[#E5E7EB]">
                         <p class="text-[10px] font-bold uppercase text-[#5b21b6] tracking-wide">Réserve ({{ $reserveTaux }}%)</p>
-                        <p class="font-headline font-bold text-sm text-[#5b21b6]" x-text="Number(dispo).toLocaleString('fr-FR') + ' FCFA'"></p>
+                        <p class="font-headline font-bold text-sm text-[#5b21b6]" x-text="window.ecopocheMoney(dispo)"></p>
                     </div>
                 </div>
 
@@ -270,7 +270,7 @@
                             </div>
                         </div>
                         <div class="text-right flex-shrink-0">
-                            <p class="font-bold text-sm text-[#006c49]">+{{ number_format((int)$revenu->montant_brut, 0, ',', ' ') }} FCFA</p>
+                            <p class="font-bold text-sm text-[#006c49]">+{{ money((int)$revenu->montant_brut) }}</p>
                             @if(!($estPeriodePassee ?? false))
                             <div class="flex items-center justify-end gap-2 mt-0.5">
                                 @if(!$revenu->dette_id)
@@ -322,21 +322,21 @@
                     @if($revenu->dette_id || $revenu->remboursement_id)
                     <div class="mt-2 ml-12">
                         <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">
-                            100 % dépensable (prêt / emprunt) : {{ number_format((int)$revenu->montant_brut, 0, ',', ' ') }} FCFA
+                            100 % dépensable (prêt / emprunt) : {{ number_format((int)$revenu->montant_brut) }}
                         </span>
                     </div>
                     @elseif($revenu->quota_applique)
                     <div class="mt-2 ml-12 flex items-center gap-3 flex-wrap">
                         <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">
-                            Dépensable : {{ number_format((int)$revenu->montantDepensable(), 0, ',', ' ') }} FCFA
+                            Dépensable : {{ money((int)$revenu->montantDepensable()) }}
                         </span>
                         <span class="text-[10px] bg-[#ede9fe] text-[#5b21b6] font-bold px-2 py-0.5 rounded-full">
-                            Réserve ({{ 100 - (auth()->user()->quota_taux ?? 30) }}%) : {{ number_format((int)$revenu->montantReserve(), 0, ',', ' ') }} FCFA
+                            Réserve ({{ 100 - (auth()->user()->quota_taux ?? 30) }}%) : {{ money((int)$revenu->montantReserve()) }}
                         </span>
                         @if(!($estPeriodePassee ?? false) && $revenu->montantReserve() > 0)
                         <button @click="debloquerOpen = !debloquerOpen"
                                 class="text-[10px] text-[#002452] font-bold underline hover:text-[#006c49]">
-                            Débloquer ({{ number_format((int)$revenu->montantReserve(), 0, ',', ' ') }} FCFA dispo) →
+                            Débloquer ({{ money((int)$revenu->montantReserve()) }} dispo) →
                         </button>
                         @endif
                     </div>

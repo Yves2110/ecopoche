@@ -14,10 +14,10 @@ class Recurrence extends Model
     ];
 
     protected $casts = [
-        'montant'      => 'integer',
+        'montant' => 'integer',
         'jour_du_mois' => 'integer',
-        'imprevue'     => 'boolean',
-        'is_active'    => 'boolean',
+        'imprevue' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function user(): BelongsTo

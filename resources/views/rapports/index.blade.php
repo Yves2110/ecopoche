@@ -95,21 +95,21 @@
             <span class="badge-blue">{{ $periodeLabel }}</span>
         </div>
         <p class="kpi-label">Total revenus</p>
-        <p class="kpi-value">{{ number_format($totalRevenu, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value">{{ money($totalRevenu) }}</p>
     </div>
     <div class="kpi-card {{ $totalDepenses > $totalRevenu ? 'border-[#EF4444]/30 bg-[#EF4444]/5' : '' }}">
         <div class="flex justify-between items-start mb-3">
             <span class="material-symbols-outlined {{ $totalDepenses > $totalRevenu ? 'text-[#EF4444]' : 'text-[#6B7280]' }}">shopping_cart</span>
         </div>
         <p class="kpi-label {{ $totalDepenses > $totalRevenu ? 'text-[#EF4444]' : '' }}">Total dépenses</p>
-        <p class="kpi-value {{ $totalDepenses > $totalRevenu ? 'text-[#EF4444]' : '' }}">{{ number_format($totalDepenses, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value {{ $totalDepenses > $totalRevenu ? 'text-[#EF4444]' : '' }}">{{ money($totalDepenses) }}</p>
     </div>
     <div class="kpi-card border-[#006c49]/20 bg-[#006c49]/5">
         <div class="flex justify-between items-start mb-3">
             <span class="material-symbols-outlined text-[#006c49]">savings</span>
         </div>
         <p class="kpi-label text-[#006c49]">Total épargné</p>
-        <p class="kpi-value text-[#006c49]">{{ number_format($totalEpargne, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value text-[#006c49]">{{ money($totalEpargne) }}</p>
     </div>
     <div class="kpi-card">
         <div class="flex justify-between items-start mb-3">
@@ -166,7 +166,7 @@
                         <span class="w-2.5 h-2.5 rounded-full" style="background:{{ $cat['couleur'] }}"></span>
                         <span class="text-xs font-semibold text-[#1F2937]">{{ $cat['nom'] }}</span>
                     </div>
-                    <span class="text-xs font-bold text-[#1F2937]">{{ number_format($cat['total'], 0, ',', "\u{00A0}") }}</span>
+                    <span class="text-xs font-bold text-[#1F2937]">{{ money($cat['total']) }}</span>
                 </div>
                 <div class="h-2 bg-[#E5E7EB] rounded-full overflow-hidden">
                     <div class="h-full rounded-full transition-all" style="width:{{ $pctCat }}%; background:{{ $cat['couleur'] }}"></div>
@@ -231,12 +231,12 @@
             <tfoot class="bg-[#F8FAFC] border-t-2 border-[#E5E7EB] text-sm font-bold">
                 <tr>
                     <td class="px-5 py-3 text-[#1F2937]">Total</td>
-                    <td class="px-5 py-3 text-right">{{ number_format($totalRevenu, 0, ',', "\u{00A0}") }} FCFA</td>
-                    <td class="px-5 py-3 text-right text-[#EF4444]">{{ number_format($totalDepenses, 0, ',', "\u{00A0}") }} FCFA</td>
+                    <td class="px-5 py-3 text-right">{{ number_format($totalRevenu) }}</td>
+                    <td class="px-5 py-3 text-right text-[#EF4444]">{{ money($totalDepenses) }}</td>
                     <td class="px-5 py-3 text-right {{ ($totalRevenu - $totalDepenses) >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">
-                        {{ number_format($totalRevenu - $totalDepenses, 0, ',', "\u{00A0}") }} FCFA
+                        {{ money($totalRevenu - $totalDepenses) }}
                     </td>
-                    <td class="px-5 py-3 text-right text-[#006c49]">{{ number_format($totalEpargne, 0, ',', "\u{00A0}") }} FCFA</td>
+                    <td class="px-5 py-3 text-right text-[#006c49]">{{ money($totalEpargne) }}</td>
                     <td class="px-5 py-3 text-center text-[#002452]">{{ $tauxEpargne }}%</td>
                 </tr>
             </tfoot>
@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: ctx => '  ' + ctx.dataset.label + ' : ' + ctx.parsed.y.toLocaleString('fr-FR') + ' FCFA'
+                        label: ctx => '  ' + ctx.dataset.label + ' : ' + window.ecopocheMoney(ctx.parsed.y)
                     }
                 }
             },

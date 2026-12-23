@@ -41,6 +41,20 @@ class AdminTest extends TestCase
         $this->assertNotNull($created);
         $this->assertTrue($created->categories()->where('nom', 'Imprévus')->exists());
         $this->assertGreaterThanOrEqual(6, $created->categories()->count());
+        $this->assertFalse(str_contains((string) session('success'), 'Mot de passe'));
+    }
+
+    public function test_reset_password_does_not_flash_plaintext(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $user = User::factory()->create(['role' => 'user', 'is_active' => true]);
+
+        $response = $this->actingAs($admin)->post(route('admin.comptes.reset_password', $user));
+        $response->assertRedirect();
+        $success = (string) session('success');
+        $error = (string) session('error');
+        $this->assertStringNotContainsString('réinitialisé :', $success.$error);
+        $this->assertTrue($user->fresh()->must_change_password);
     }
 
     public function test_cannot_impersonate_super_admin(): void

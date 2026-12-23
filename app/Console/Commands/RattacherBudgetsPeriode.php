@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\Budget;
-use App\Models\Epargne;
 use App\Models\User;
 use App\Services\AlerteService;
 use App\Services\BudgetPeriodService;
@@ -21,7 +20,7 @@ class RattacherBudgetsPeriode extends Command
     public function handle(): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $query  = User::query()->where('is_active', true);
+        $query = User::query()->where('is_active', true);
 
         if ($email = $this->argument('email')) {
             $query->where('email', $email);
@@ -35,14 +34,14 @@ class RattacherBudgetsPeriode extends Command
         }
 
         foreach ($users as $user) {
-            $this->info("Utilisateur : {$user->email} (jour début = " . (BudgetPeriodService::jourDebut($user)) . ')');
+            $this->info("Utilisateur : {$user->email} (jour début = ".(BudgetPeriodService::jourDebut($user)).')');
 
             $movedRev = $movedDep = $movedSal = 0;
 
             foreach ($user->budgets()->with(['revenus', 'depenses'])->get() as $budget) {
                 foreach ($budget->revenus as $revenu) {
                     $periode = BudgetPeriodService::resolvePeriodePourDate($user, Carbon::parse($revenu->date));
-                    $dest    = $this->budgetPour($user, $periode['mois'], $periode['annee'], $dryRun);
+                    $dest = $this->budgetPour($user, $periode['mois'], $periode['annee'], $dryRun);
                     if ($dest && $revenu->budget_id !== $dest->id) {
                         if (! $dryRun) {
                             $revenu->update(['budget_id' => $dest->id]);
@@ -53,7 +52,7 @@ class RattacherBudgetsPeriode extends Command
 
                 foreach ($budget->depenses as $depense) {
                     $periode = BudgetPeriodService::resolvePeriodePourDate($user, Carbon::parse($depense->date));
-                    $dest    = $this->budgetPour($user, $periode['mois'], $periode['annee'], $dryRun);
+                    $dest = $this->budgetPour($user, $periode['mois'], $periode['annee'], $dryRun);
                     if ($dest && $depense->budget_id !== $dest->id) {
                         if (! $dryRun) {
                             $depense->update(['budget_id' => $dest->id]);
@@ -79,7 +78,7 @@ class RattacherBudgetsPeriode extends Command
                     if (! $hasOps) {
                         if (! $dryRun) {
                             $budgetCourant->update([
-                                'salaire_fixe'     => $budget->salaire_fixe,
+                                'salaire_fixe' => $budget->salaire_fixe,
                                 'epargne_objectif' => $budget->epargne_objectif,
                             ]);
                             $budget->update(['salaire_fixe' => 0, 'epargne_objectif' => 0]);

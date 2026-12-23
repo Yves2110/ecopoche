@@ -29,21 +29,36 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @livewireStyles
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <script>
+        window.ECOPOCHE = {
+            devise: @json(devise()),
+            discret: @json((bool) auth()->user()?->mode_discret),
+        };
+        window.ecopocheMoney = function (n) {
+            if (window.ECOPOCHE.discret) return '••••';
+            return Number(n || 0).toLocaleString('fr-FR') + ' ' + window.ECOPOCHE.devise;
+        };
+    </script>
 </head>
-<body class="bg-[#F8FAFC] text-[#1F2937] font-sans">
+<body class="bg-[#F8FAFC] text-[#1F2937] font-sans {{ auth()->user()?->mode_discret ? 'mode-discret' : '' }}">
+
+<a href="#ecopoche-main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-3 focus:py-2 focus:rounded-lg">Aller au contenu</a>
 
 {{-- Overlay mobile sidebar --}}
-<div
+<button
+    type="button"
     x-show="sidebarOpen"
     x-transition.opacity
     @click="sidebarOpen = false"
     class="fixed inset-0 bg-black/40 z-30 lg:hidden"
     style="display:none;"
-></div>
+    aria-label="Fermer le menu"
+></button>
 
 {{-- ===================== SIDEBAR ===================== --}}
 <aside
+    id="ecopoche-sidebar"
     :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
     class="fixed left-0 top-0 h-screen w-60 bg-[#002452] z-40 flex flex-col shadow-xl transition-transform duration-200 ease-in-out"
 >
@@ -155,8 +170,9 @@
     <header class="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-[#E5E7EB] px-4 py-3 flex items-center justify-between">
         {{-- Left : burger (mobile) + titre page --}}
         <div class="flex items-center gap-3">
-            <button @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <span class="material-symbols-outlined text-[#002452]">menu</span>
+            <button type="button" @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+                    :aria-expanded="sidebarOpen.toString()" aria-controls="ecopoche-sidebar" aria-label="Ouvrir le menu">
+                <span class="material-symbols-outlined text-[#002452]" aria-hidden="true">menu</span>
             </button>
             <div>
                 <h2 class="font-headline text-[#002452] font-bold text-base leading-tight">{{ $pageTitle ?? 'Vue d\'ensemble' }}</h2>
@@ -184,15 +200,20 @@
                 $hdrPrec = \App\Services\BudgetPeriodService::periodePrecedente((int) $periodMois, (int) $periodAnnee);
                 $hdrNext = \App\Services\BudgetPeriodService::periodeSuivante((int) $periodMois, (int) $periodAnnee);
             @endphp
-            <div class="hidden sm:flex items-center gap-1 bg-[#F8FAFC] border border-[#E5E7EB] rounded-lg px-2 py-1.5">
-                <a href="{{ route($periodRoute, ['mois' => $hdrPrec['mois'], 'annee' => $hdrPrec['annee']]) }}"
-                   class="p-0.5 text-[#002452] hover:text-[#006c49] transition-colors">
-                    <span class="material-symbols-outlined text-base">chevron_left</span>
+            @php
+                $hdrKeep = request()->except(['mois', 'annee', 'page']);
+            @endphp
+            <div class="flex items-center gap-1 bg-[#F8FAFC] border border-[#E5E7EB] rounded-lg px-2 py-1.5">
+                <a href="{{ route($periodRoute, array_merge($hdrKeep, ['mois' => $hdrPrec['mois'], 'annee' => $hdrPrec['annee']])) }}"
+                   class="p-0.5 text-[#002452] hover:text-[#006c49] transition-colors"
+                   aria-label="Période précédente">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_left</span>
                 </a>
-                <span class="text-xs font-semibold text-[#1F2937] mx-1 max-w-[140px] truncate" title="{{ $periodeLabel }}">{{ $periodeLabel }}</span>
-                <a href="{{ route($periodRoute, ['mois' => $hdrNext['mois'], 'annee' => $hdrNext['annee']]) }}"
-                   class="p-0.5 text-[#002452] hover:text-[#006c49] transition-colors">
-                    <span class="material-symbols-outlined text-base">chevron_right</span>
+                <span class="text-xs font-semibold text-[#1F2937] mx-1 max-w-[90px] sm:max-w-[140px] truncate" title="{{ $periodeLabel }}">{{ $periodeLabel }}</span>
+                <a href="{{ route($periodRoute, array_merge($hdrKeep, ['mois' => $hdrNext['mois'], 'annee' => $hdrNext['annee']])) }}"
+                   class="p-0.5 text-[#002452] hover:text-[#006c49] transition-colors"
+                   aria-label="Période suivante">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
                 </a>
             </div>
             @endif
@@ -201,7 +222,8 @@
             {{-- Notifications --}}
             @php $nbAlertes = auth()->check() ? \App\Services\AlerteService::compterNonLues(auth()->user()) : 0; @endphp
             <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                <button @click="open = !open" class="relative p-2 rounded-full hover:bg-gray-100 transition-colors">
+                <button type="button" @click="open = !open" class="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
+                        :aria-expanded="open.toString()" aria-label="Notifications">
                     <span class="material-symbols-outlined text-[#6B7280] text-xl"
                           style="{{ $nbAlertes > 0 ? 'font-variation-settings:\'FILL\' 1' : '' }}; color: {{ $nbAlertes > 0 ? '#DC2626' : '#6B7280' }}">notifications</span>
                     @if($nbAlertes > 0)
@@ -334,14 +356,14 @@
 
         {{-- Flash messages --}}
         @if(session('success'))
-        <div class="alert-banner alert-green mb-4" x-data x-init="setTimeout(() => $el.remove(), 4000)">
-            <span class="material-symbols-outlined text-[#065f46] text-xl" style="font-variation-settings:'FILL' 1;">check_circle</span>
+        <div class="alert-banner alert-green mb-4" role="status" aria-live="polite" x-data x-init="setTimeout(() => $el.remove(), 4000)">
+            <span class="material-symbols-outlined text-[#065f46] text-xl" style="font-variation-settings:'FILL' 1;" aria-hidden="true">check_circle</span>
             <p class="text-sm font-medium text-[#065f46]">{{ session('success') }}</p>
         </div>
         @endif
         @if(session('error'))
-        <div class="alert-banner alert-red mb-4">
-            <span class="material-symbols-outlined text-[#991b1b] text-xl" style="font-variation-settings:'FILL' 1;">error</span>
+        <div class="alert-banner alert-red mb-4" role="alert">
+            <span class="material-symbols-outlined text-[#991b1b] text-xl" style="font-variation-settings:'FILL' 1;" aria-hidden="true">error</span>
             <p class="text-sm font-medium text-[#991b1b]">{{ session('error') }}</p>
         </div>
         @endif
@@ -350,8 +372,8 @@
     </main>
 
     {{-- BOTTOM NAV (mobile) --}}
-    <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E5E7EB] z-20 flex items-center justify-around py-2">
-        <a href="{{ route('dashboard') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 {{ request()->routeIs('dashboard') ? 'text-[#002452]' : 'text-[#6B7280]' }}">
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E5E7EB] z-20 flex items-center justify-around py-2" aria-label="Navigation principale">
+        <a href="{{ route('dashboard') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 {{ request()->routeIs('dashboard') ? 'text-[#002452]' : 'text-[#6B7280]' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
             <span class="material-symbols-outlined text-2xl" style="{{ request()->routeIs('dashboard') ? 'font-variation-settings:\'FILL\' 1;' : '' }}">dashboard</span>
             <span class="text-[9px] font-medium">Accueil</span>
         </a>
@@ -371,7 +393,6 @@
     </nav>
 </div>
 
-@livewireScripts
 @stack('scripts')
 @stack('modals')
 <x-onboarding />

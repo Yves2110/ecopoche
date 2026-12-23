@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Budget;
 use App\Models\Dette;
+use App\Support\Money;
 
 class AlerteConseilsService
 {
@@ -17,9 +18,9 @@ class AlerteConseilsService
             ->get()
             ->groupBy('categorie_id')
             ->map(fn ($items) => [
-                'nom'   => $items->first()->categorie?->nom ?? 'Autres',
+                'nom' => $items->first()->categorie?->nom ?? 'Autres',
                 'total' => (float) $items->sum('montant'),
-                'nb'    => $items->count(),
+                'nb' => $items->count(),
             ])
             ->sortByDesc('total')
             ->take(3)
@@ -29,11 +30,10 @@ class AlerteConseilsService
             return '';
         }
 
-        $lignes = $top->map(fn ($cat) =>
-            "{$cat['nom']} (" . number_format((int) $cat['total'], 0, ',', "\u{00A0}") . ' FCFA, ' . $cat['nb'] . ' op.)'
+        $lignes = $top->map(fn ($cat) => "{$cat['nom']} (".Money::format($cat['total'], false).', '.$cat['nb'].' op.)'
         );
 
-        return 'Réduire en priorité : ' . $lignes->implode(' · ') . '.';
+        return 'Réduire en priorité : '.$lignes->implode(' · ').'.';
     }
 
     /**
@@ -103,13 +103,13 @@ class AlerteConseilsService
                 "N'ajoutez plus de dépenses dans « {$cat} » ce mois-ci.",
                 'Ajustez le plafond le mois prochain si ce montant est récurrent (Paramètres → Récurrences).',
                 $depasseMont > 0
-                    ? 'Compensez en réduisant une autre catégorie d\'environ ' . number_format($depasseMont, 0, ',', "\u{00A0}") . ' FCFA.'
+                    ? 'Compensez en réduisant une autre catégorie d\'environ '.Money::format($depasseMont, false).'.'
                     : 'Compensez en réduisant une autre catégorie de dépenses.',
             ];
         }
 
         $resteTxt = $restant !== null
-            ? 'Il reste ' . number_format($restant, 0, ',', "\u{00A0}") . ' FCFA sur ce plafond.'
+            ? 'Il reste '.Money::format($restant, false).' sur ce plafond.'
             : 'Vous approchez de la limite de ce plafond.';
 
         return [
@@ -127,11 +127,11 @@ class AlerteConseilsService
 
         return [
             $deficit > 0
-                ? 'Réduisez loisirs et sorties d\'environ ' . number_format((int) round($deficit / 2), 0, ',', "\u{00A0}") . ' FCFA.'
+                ? 'Réduisez loisirs et sorties d\'environ '.Money::format((int) round($deficit / 2), false).'.'
                 : 'Réduisez les dépenses de loisirs pour libérer de l\'épargne.',
             'Versez le déficit manuellement dans votre objectif d\'épargne si possible.',
             $objectif > 0
-                ? 'Le mois prochain, un objectif à ' . number_format((int) round($objectif * 0.8), 0, ',', "\u{00A0}") . ' FCFA peut être plus réaliste.'
+                ? 'Le mois prochain, un objectif à '.Money::format((int) round($objectif * 0.8), false).' peut être plus réaliste.'
                 : 'Revoyez votre objectif d\'épargne dans les paramètres.',
         ];
     }
@@ -150,7 +150,7 @@ class AlerteConseilsService
         }
 
         $restantTxt = $restant !== null
-            ? number_format($restant, 0, ',', "\u{00A0}") . ' FCFA restants'
+            ? Money::format($restant, false).' restants'
             : 'le solde restant';
 
         if ($joursRestants <= 0) {
@@ -198,7 +198,7 @@ class AlerteConseilsService
         ];
 
         if ($restant !== null && $restant > 0) {
-            $lines[] = 'Reste à solder : ' . number_format($restant, 0, ',', "\u{00A0}") . ' FCFA.';
+            $lines[] = 'Reste à solder : '.Money::format($restant, false).'.';
         } else {
             $lines[] = 'Vous approchez du solde complet : vérifiez le statut de la dette.';
         }

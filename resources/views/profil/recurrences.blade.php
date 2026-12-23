@@ -45,7 +45,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-[#6B7280] mb-1 uppercase">Montant (FCFA)</label>
+                    <label class="block text-xs font-semibold text-[#6B7280] mb-1 uppercase">Montant ({{ devise() }})</label>
                     <input type="number" name="montant" min="1" required class="w-full px-3 py-2 border border-[#E5E7EB] rounded-lg text-sm" />
                     @error('montant')<p class="text-[#EF4444] text-xs mt-1">{{ $message }}</p>@enderror
                 </div>
@@ -83,7 +83,7 @@
                         <p class="text-xs text-[#6B7280]">
                             {{ $rec->isDepense() ? 'Dépense' : 'Revenu' }}
                             &bull; jour {{ $rec->jour_du_mois }}
-                            &bull; {{ number_format($rec->montant, 0, ',', "\u{00A0}") }} FCFA
+                            &bull; {{ money($rec->montant) }}
                             @if($rec->last_generated_ym) &bull; dernier : {{ $rec->last_generated_ym }} @endif
                         </p>
                     </div>

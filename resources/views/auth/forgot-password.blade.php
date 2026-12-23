@@ -34,8 +34,8 @@
         <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
             @csrf
             <div>
-                <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Adresse email</label>
-                <input type="email" name="email" value="{{ old('email') }}" required autofocus
+                <label for="email" class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Adresse email</label>
+                <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
                        class="w-full px-3.5 py-2.5 border @error('email') border-[#EF4444] @else border-[#E5E7EB] @enderror rounded-xl text-sm focus:outline-none focus:border-[#002452] focus:ring-2 focus:ring-[#002452]/10 transition-colors"
                        placeholder="votre@email.com" />
                 @error('email')

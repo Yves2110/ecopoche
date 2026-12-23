@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\SessionRevoker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class ForgotPasswordController extends Controller
         $user = User::where('email', $request->email)->first();
 
         // Toujours afficher le même message (anti-énumération)
-        if (!$user) {
+        if (! $user || ! $user->is_active) {
             return back()->with('status', 'Si cet email est enregistré, vous recevrez un lien de réinitialisation.');
         }
 
@@ -37,8 +38,8 @@ class ForgotPasswordController extends Controller
         $token = Str::random(64);
 
         DB::table('password_reset_tokens')->insert([
-            'email'      => $request->email,
-            'token'      => Hash::make($token),
+            'email' => $request->email,
+            'token' => Hash::make($token),
             'created_at' => Carbon::now(),
         ]);
 
@@ -49,8 +50,13 @@ class ForgotPasswordController extends Controller
                 $m->to($user->email)->subject('Réinitialisation de votre mot de passe EcoPoche');
             });
         } catch (\Throwable $e) {
-            // En dev : on log l'URL pour pouvoir tester sans SMTP
-            logger('Reset URL: ' . $resetUrl);
+            logger()->error('Envoi du lien de réinitialisation impossible.', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+            if (! app()->isProduction()) {
+                logger('Reset URL: '.$resetUrl);
+            }
         }
 
         return back()->with('status', 'Si cet email est enregistré, vous recevrez un lien de réinitialisation.');
@@ -67,8 +73,8 @@ class ForgotPasswordController extends Controller
     public function resetPassword(Request $request)
     {
         $request->validate([
-            'token'    => ['required'],
-            'email'    => ['required', 'email'],
+            'token' => ['required'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', 'min:8'],
         ]);
 
@@ -76,23 +82,28 @@ class ForgotPasswordController extends Controller
             ->where('email', $request->email)
             ->first();
 
-        if (!$record || !Hash::check($request->token, $record->token)) {
+        if (! $record || ! Hash::check($request->token, $record->token)) {
             return back()->withErrors(['token' => 'Ce lien est invalide ou a expiré.'])->withInput(['email' => $request->email]);
         }
 
         // Token valide 60 minutes max
         if (Carbon::parse($record->created_at)->addMinutes(60)->isPast()) {
             DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
             return back()->withErrors(['token' => 'Ce lien a expiré. Veuillez en demander un nouveau.'])->withInput(['email' => $request->email]);
         }
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user) {
+        if (! $user || ! $user->is_active) {
             return back()->withErrors(['email' => 'Aucun compte trouvé.']);
         }
 
-        $user->update(['password' => Hash::make($request->password)]);
+        $user->update([
+            'password' => Hash::make($request->password),
+            'must_change_password' => false,
+        ]);
+        SessionRevoker::revoke($user);
 
         DB::table('password_reset_tokens')->where('email', $request->email)->delete();
 

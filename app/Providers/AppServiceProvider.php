@@ -4,10 +4,10 @@ namespace App\Providers;
 
 use Carbon\Carbon;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Http\Request;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +26,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Carbon::setLocale('fr');
         setlocale(LC_TIME, 'fr_FR.UTF-8', 'fr_FR', 'fr');
+
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
 
         // Login : 5 tentatives/minute par IP+email, 20/minute par IP seule
         RateLimiter::for('login', function (Request $request) {

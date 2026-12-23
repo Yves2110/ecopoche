@@ -11,7 +11,7 @@ class CategorieFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'nom'     => $this->faker->word(),
+            'nom' => $this->faker->word(),
             'couleur' => $this->faker->hexColor(),
             'plafond_mensuel' => $this->faker->numberBetween(10000, 200000),
         ];

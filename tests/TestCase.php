@@ -2,15 +2,16 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
-    public function createApplication(): \Illuminate\Foundation\Application
+    public function createApplication(): Application
     {
         // Forcer la base de test avant que Laravel ne charge la config
         putenv('DB_DATABASE=ecopoche_test');
-        $_ENV['DB_DATABASE']    = 'ecopoche_test';
+        $_ENV['DB_DATABASE'] = 'ecopoche_test';
         $_SERVER['DB_DATABASE'] = 'ecopoche_test';
 
         $app = parent::createApplication();

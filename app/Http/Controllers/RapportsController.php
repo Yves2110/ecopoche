@@ -137,6 +137,7 @@ class RapportsController extends Controller
         $userId = Auth::id();
         $dettes = Dette::where('user_id', $userId)
             ->with('remboursements')
+            ->withSum('remboursements as remboursements_sum_montant', 'montant')
             ->orderByDesc('created_at')
             ->get();
 
@@ -442,7 +443,7 @@ class RapportsController extends Controller
         $filename = "ecopoche_depenses_{$moisLabel}.csv";
 
         $lines = [];
-        $lines[] = implode(';', ['Date', 'Catégorie', 'Désignation', 'Montant (FCFA)', 'Imprévue']);
+        $lines[] = implode(';', ['Date', 'Catégorie', 'Désignation', 'Montant ('.devise().')', 'Imprévue']);
         foreach ($depenses as $dep) {
             $lines[] = implode(';', [
                 $dep->date->format('d/m/Y'),
@@ -458,13 +459,13 @@ class RapportsController extends Controller
         // Section Emprunts & Prêts
         $lines[] = '';
         $lines[] = 'EMPRUNTS & PRÊTS';
-        $lines[] = implode(';', ['Emprunts actifs', $dettesData['nbEmpruntsActifs'], 'Restant', $dettesData['totalEmpruntsRestant'].' FCFA']);
-        $lines[] = implode(';', ['Prêts actifs', $dettesData['nbPretsActifs'], 'Restant', $dettesData['totalPretsRestant'].' FCFA']);
+        $lines[] = implode(';', ['Emprunts actifs', $dettesData['nbEmpruntsActifs'], 'Restant', money_plain($dettesData['totalEmpruntsRestant'])]);
+        $lines[] = implode(';', ['Prêts actifs', $dettesData['nbPretsActifs'], 'Restant', money_plain($dettesData['totalPretsRestant'])]);
 
         if ($dettesData['remboursementsMois']->isNotEmpty()) {
             $lines[] = '';
             $lines[] = 'REMBOURSEMENTS DU MOIS';
-            $lines[] = implode(';', ['Date', 'Type', 'Contrepartie', 'Montant (FCFA)', 'Note']);
+            $lines[] = implode(';', ['Date', 'Type', 'Contrepartie', 'Montant ('.devise().')', 'Note']);
             foreach ($dettesData['remboursementsMois'] as $r) {
                 $lines[] = implode(';', [
                     $r->date->format('d/m/Y'),

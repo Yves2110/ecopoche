@@ -10,6 +10,7 @@ use App\Models\Budget;
 use App\Models\Dette;
 use App\Models\Revenu;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -101,14 +102,14 @@ class AlerteService
 
         // ── Santé budgétaire globale ──────────────────────────────────────────
         $ratioFmt = number_format($ratio * 100, 0);
-        $soldeFmt = self::fmt(abs($solde));
-        $budgetFmt = self::fmt($budgetTotal);
+        $soldeFmt = self::fmt(abs($solde), $user);
+        $budgetFmt = self::fmt($budgetTotal, $user);
 
         if ($solde < 0) {
             $depassement = abs($solde);
             $suggestions = AlerteConseilsService::topCategoriesLine($budget);
             $estNouveau = self::creer($user, 'critique', 'danger',
-                "Budget dépassé de {$soldeFmt} FCFA ({$ratioFmt}% utilisé sur {$budgetFmt} FCFA).".
+                "Budget dépassé de {$soldeFmt} ({$ratioFmt}% utilisé sur {$budgetFmt})."
                 ($suggestions ? " Pistes : {$suggestions}" : ' Réduisez vos dépenses immédiatement.'),
                 ['mois' => $budget->mois, 'annee' => $budget->annee, 'solde' => $solde,
                     'ratio' => $ratio * 100, 'suggestions' => $suggestions],
@@ -126,7 +127,7 @@ class AlerteService
         } elseif ($ratio >= $seuilCritique) {
             $suggestionsMail = AlerteConseilsService::topCategoriesLine($budget);
             $estNouveau = self::creer($user, 'attention', 'warning',
-                "Seuil critique : {$ratioFmt}% du budget consommé. Il ne reste que {$soldeFmt} FCFA sur {$budgetFmt} FCFA. Évitez toute dépense non essentielle.",
+                "Seuil critique : {$ratioFmt}% du budget consommé. Il ne reste que {$soldeFmt} sur {$budgetFmt}. Évitez toute dépense non essentielle.",
                 ['mois' => $budget->mois, 'annee' => $budget->annee, 'ratio' => $ratio * 100, 'solde' => $solde,
                     'suggestions' => $suggestionsMail],
                 $budget
@@ -142,13 +143,13 @@ class AlerteService
             }
         } elseif ($ratio >= $seuilAttention) {
             self::creer($user, 'attention', 'warning',
-                "{$ratioFmt}% du budget utilisé. Restant : {$soldeFmt} FCFA. Surveillez vos dépenses jusqu'à la fin du mois.",
+                "{$ratioFmt}% du budget utilisé. Restant : {$soldeFmt}. Surveillez vos dépenses jusqu'à la fin du mois.",
                 ['mois' => $budget->mois, 'annee' => $budget->annee, 'ratio' => $ratio * 100, 'solde' => $solde],
                 $budget
             );
         } elseif ($ratio < $seuilAttention && $totalDepenses > 0) {
             self::creer($user, 'budget_sain', 'info',
-                "Budget sain ce mois — {$ratioFmt}% utilisé. Solde restant : {$soldeFmt} FCFA.",
+                "Budget sain ce mois — {$ratioFmt}% utilisé. Solde restant : {$soldeFmt}.",
                 ['mois' => $budget->mois, 'annee' => $budget->annee],
                 $budget
             );
@@ -174,14 +175,14 @@ class AlerteService
             if ($pct >= 1.0) {
                 $depasse = $total - $cat->plafond_mensuel;
                 self::creer($user, 'plafond_depasse', 'danger',
-                    "Plafond {$cat->nom} dépassé de ".self::fmt($depasse)." FCFA ({$pctFmt}% — ".self::fmt($total).' / '.self::fmt($cat->plafond_mensuel).' FCFA). Bloquez toute nouvelle dépense dans cette catégorie.',
+                    "Plafond {$cat->nom} dépassé de ".self::fmt($depasse, $user)." ({$pctFmt}% — ".self::fmt($total, $user).' / '.self::fmt($cat->plafond_mensuel, $user).'). Bloquez toute nouvelle dépense dans cette catégorie.',
                     ['categorie_id' => $catId, 'categorie' => $cat->nom, 'total' => $total,
                         'plafond' => $cat->plafond_mensuel, 'depasse' => $depasse, 'pct' => $pctFmt],
                     $budget
                 );
             } elseif ($pct >= $seuilPlafond) {
                 self::creer($user, 'plafond_80', 'warning',
-                    "{$cat->nom} à {$pctFmt}% du plafond. Reste : ".self::fmt($restant).' FCFA sur '.self::fmt($cat->plafond_mensuel).' FCFA. Soyez vigilant.',
+                    "{$cat->nom} à {$pctFmt}% du plafond. Reste : ".self::fmt($restant, $user).' sur '.self::fmt($cat->plafond_mensuel, $user).'. Soyez vigilant.',
                     ['categorie_id' => $catId, 'categorie' => $cat->nom, 'pct' => $pctFmt,
                         'restant' => $restant, 'total' => $total, 'plafond' => $cat->plafond_mensuel],
                     $budget
@@ -196,9 +197,9 @@ class AlerteService
                 ? number_format($epargne->reel / $epargne->objectif * 100, 0)
                 : 0;
             self::creer($user, 'epargne_deficit', 'warning',
-                'Objectif épargne non atteint : '.self::fmt($epargne->reel).' / '.self::fmt($epargne->objectif).
-                ' FCFA ('.$pctEpargne.'%). Déficit : '.self::fmt($epargne->deficit).
-                ' FCFA. Conseil : réduire les dépenses de loisirs ou imprévus pour atteindre l\'objectif.',
+                'Objectif épargne non atteint : '.self::fmt($epargne->reel, $user).' / '.self::fmt($epargne->objectif, $user).
+                ' ('.$pctEpargne.'%). Déficit : '.self::fmt($epargne->deficit, $user).
+                '. Conseil : réduire les dépenses de loisirs ou imprévus pour atteindre l\'objectif.',
                 ['deficit' => $epargne->deficit, 'objectif' => $epargne->objectif,
                     'reel' => $epargne->reel, 'pct' => $pctEpargne],
                 $budget
@@ -221,6 +222,7 @@ class AlerteService
         $dettes = Dette::where('user_id', $user->id)
             ->where('statut', '!=', 'solde')
             ->whereNotNull('date_echeance')
+            ->withSum('remboursements as remboursements_sum_montant', 'montant')
             ->get();
 
         foreach ($dettes as $dette) {
@@ -232,7 +234,7 @@ class AlerteService
                 }
                 $libelle = $dette->type === 'emprunt' ? 'Emprunt' : 'Prêt';
                 $message = "{$libelle} de {$dette->partie} en retard de ".abs($jours).' jour(s). Restant : '
-                    .self::fmt($dette->montant_restant).' FCFA.';
+                    .self::fmt($dette->montant_restant, $user).'.';
                 $nouveau = self::creerAlerteDette($user, 'echeance_depassee', 'danger', $message, $dette);
                 if ($nouveau && $user->notifs_email) {
                     try {
@@ -247,7 +249,7 @@ class AlerteService
             } elseif ($jours === 1) {
                 $libelle = $dette->type === 'emprunt' ? 'Emprunt' : 'Prêt';
                 $message = "{$libelle} de {$dette->partie} : échéance demain. Restant : "
-                    .self::fmt($dette->montant_restant).' FCFA.';
+                    .self::fmt($dette->montant_restant, $user).'.';
                 $nouveau = self::creerAlerteDette($user, 'echeance_j1', 'danger', $message, $dette);
                 if ($nouveau && $user->notifs_email) {
                     try {
@@ -262,7 +264,7 @@ class AlerteService
             } elseif ($jours === 7) {
                 $libelle = $dette->type === 'emprunt' ? 'Emprunt' : 'Prêt';
                 $message = "{$libelle} de {$dette->partie} : échéance dans 7 jours. Restant : "
-                    .self::fmt($dette->montant_restant).' FCFA.';
+                    .self::fmt($dette->montant_restant, $user).'.';
                 $nouveau = self::creerAlerteDette($user, 'echeance_proche', 'warning', $message, $dette);
                 if ($nouveau && $user->notifs_email) {
                     try {
@@ -317,8 +319,8 @@ class AlerteService
     {
         $libelle = $dette->type === 'emprunt' ? 'emprunt' : 'prêt';
         $verbe = $dette->type === 'emprunt' ? 'remboursé' : 'reçu';
-        $message = "Vous avez {$verbe} ".self::fmt($montant)." FCFA sur l'{$libelle} de {$dette->partie}. Restant : "
-            .self::fmt($dette->montant_restant).' FCFA ('.$dette->pct_rembourse.'%).';
+        $message = "Vous avez {$verbe} ".self::fmt($montant, $user)." sur l'{$libelle} de {$dette->partie}. Restant : "
+            .self::fmt($dette->montant_restant, $user).' ('.$dette->pct_rembourse.'%).';
 
         Alerte::create([
             'user_id' => $user->id,
@@ -345,7 +347,7 @@ class AlerteService
     public static function detteSoldee(User $user, Dette $dette): void
     {
         $libelle = $dette->type === 'emprunt' ? 'emprunt' : 'prêt';
-        $message = "🎉 Bravo ! L'{$libelle} de {$dette->partie} (".self::fmt($dette->montant_initial).' FCFA) est entièrement soldé.';
+        $message = "🎉 Bravo ! L'{$libelle} de {$dette->partie} (".self::fmt($dette->montant_initial, $user).') est entièrement soldé.';
 
         Alerte::create([
             'user_id' => $user->id,
@@ -388,7 +390,7 @@ class AlerteService
             'user_id' => $user->id,
             'type' => 'quota_applique',
             'gravite' => 'info',
-            'message' => 'Revenu variable enregistré. Dépensable : '.self::fmt($depensable)." FCFA ({$taux}%). Réserve bloquée : ".self::fmt($reserve)." FCFA ({$tauxReserve}%).",
+            'message' => 'Revenu variable enregistré. Dépensable : '.self::fmt($depensable, $user)." ({$taux}%). Réserve bloquée : ".self::fmt($reserve, $user)." ({$tauxReserve}%).",
             'meta' => ['brut' => $brut, 'depensable' => $depensable, 'reserve' => $reserve, 'taux' => $taux],
         ]);
     }
@@ -424,8 +426,8 @@ class AlerteService
         return false;
     }
 
-    private static function fmt(float $n): string
+    private static function fmt(float $n, ?User $user = null): string
     {
-        return number_format((int) $n, 0, ',', "\u{00A0}");
+        return Money::format($n, false, $user);
     }
 }

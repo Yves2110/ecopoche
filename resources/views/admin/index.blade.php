@@ -1,4 +1,4 @@
-﻿<x-layouts.app titre="Administration - Comptes">
+﻿<x-layouts.app title="Administration" pageTitle="Administration">
 
 {{-- Bannière impersonnification active --}}
 @if(session('impersonnation_id'))
@@ -20,21 +20,7 @@
 @if(session('success'))
 <div class="flex items-start gap-2 bg-[#d1fae5] text-[#065f46] text-sm px-4 py-3 rounded-xl mb-4 border border-[#6ee7b7]">
     <span class="material-symbols-outlined text-base flex-shrink-0 mt-0.5">check_circle</span>
-    <div>
-        @php $msg = session('success'); @endphp
-        {{-- Afficher le mot de passe réinitialisé en évidence s'il est présent --}}
-        @if(str_contains($msg, 'réinitialisé :'))
-            @php [$texte, $mdp] = explode(' : ', $msg, 2); @endphp
-            <p class="font-semibold">{{ $texte }}</p>
-            <div class="mt-1 flex items-center gap-2">
-                <span class="text-xs text-[#065f46]">Nouveau mot de passe :</span>
-                <code class="bg-[#002452] text-[#6ffbbe] font-mono font-bold px-3 py-1 rounded-lg text-sm tracking-widest">{{ $mdp }}</code>
-                <span class="text-[10px] text-[#065f46] italic">(Notez-le ou envoyez-le à l'utilisateur)</span>
-            </div>
-        @else
-            {{ $msg }}
-        @endif
-    </div>
+    <div>{{ session('success') }}</div>
 </div>
 @endif
 @if(session('error'))

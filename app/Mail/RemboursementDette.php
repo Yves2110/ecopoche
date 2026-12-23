@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\Dette;
 use App\Models\User;
+use App\Services\AlerteConseilsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -16,10 +17,10 @@ class RemboursementDette extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public function __construct(
-        public User   $user,
-        public Dette  $dette,
-        public float  $montant,
-        public bool   $estSolde,
+        public User $user,
+        public Dette $dette,
+        public float $montant,
+        public bool $estSolde,
     ) {}
 
     public function envelope(): Envelope
@@ -41,9 +42,9 @@ class RemboursementDette extends Mailable implements ShouldQueue
     /** @return list<string> */
     public function conseils(): array
     {
-        return \App\Services\AlerteConseilsService::pourType('remboursement_partiel', [
+        return AlerteConseilsService::pourType('remboursement_partiel', [
             'dette_id' => $this->dette->id,
-            'restant'  => (float) $this->dette->montant_restant,
+            'restant' => (float) $this->dette->montant_restant,
         ]);
     }
 }

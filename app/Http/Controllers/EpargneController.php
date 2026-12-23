@@ -155,7 +155,7 @@ class EpargneController extends Controller
         $this->recalculerObjectifs();
 
         $msg = $deficit > 0
-            ? 'Suivi enregistré. Déficit : '.number_format($deficit, 0, ',', "\u{00A0}").' FCFA.'
+            ? 'Suivi enregistré. Déficit : '.money($deficit).'.'
             : "Objectif mensuel atteint \u{1F389}";
 
         return back()->with('success', $msg);
@@ -189,9 +189,7 @@ class EpargneController extends Controller
     // Verser un montant vers un objectif
     public function verserObjectif(Request $request, ObjectifEpargne $objectif)
     {
-        if ($objectif->user_id !== Auth::id()) {
-            abort(403);
-        }
+        $this->authorize('update', $objectif);
 
         $data = $request->validate([
             'montant' => ['required', 'integer', 'min:1'],
@@ -208,9 +206,7 @@ class EpargneController extends Controller
     // Supprimer un objectif
     public function destroyObjectif(ObjectifEpargne $objectif)
     {
-        if ($objectif->user_id !== Auth::id()) {
-            abort(403);
-        }
+        $this->authorize('delete', $objectif);
         $objectif->delete();
 
         return back()->with('success', 'Objectif supprimé.');

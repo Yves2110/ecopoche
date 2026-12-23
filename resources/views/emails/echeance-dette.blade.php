@@ -74,9 +74,9 @@
         <table class="details">
             <tr><td>Type</td><td>{{ ucfirst($dette->type) }}</td></tr>
             <tr><td>Contrepartie</td><td>{{ $dette->partie }}</td></tr>
-            <tr><td>Montant initial</td><td>{{ number_format((int) $dette->montant_initial, 0, ',', "\u{00A0}") }} FCFA</td></tr>
-            <tr><td>Déjà remboursé</td><td>{{ number_format((int) $dette->montant_rembourse, 0, ',', "\u{00A0}") }} FCFA</td></tr>
-            <tr><td>Restant dû</td><td style="color:{{ $situation === 'depassee' ? '#DC2626' : '#F59E0B' }};">{{ number_format((int) $dette->montant_restant, 0, ',', "\u{00A0}") }} FCFA</td></tr>
+            <tr><td>Montant initial</td><td>{{ money_plain((int) $dette->montant_initial) }}</td></tr>
+            <tr><td>Déjà remboursé</td><td>{{ money_plain((int) $dette->montant_rembourse) }}</td></tr>
+            <tr><td>Restant dû</td><td style="color:{{ $situation === 'depassee' ? '#DC2626' : '#F59E0B' }};">{{ money_plain((int) $dette->montant_restant) }}</td></tr>
         </table>
 
         <div class="progress-bar">

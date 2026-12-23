@@ -37,6 +37,29 @@ class DepensesTest extends TestCase
         $this->actingAs($this->user);
     }
 
+    public function test_depenses_can_be_searched(): void
+    {
+        $this->budget->depenses()->create([
+            'categorie_id' => $this->categorie->id,
+            'montant' => 4500,
+            'date' => now(),
+            'note' => 'Courses marche unique',
+            'imprevue' => false,
+        ]);
+        $this->budget->depenses()->create([
+            'categorie_id' => $this->categorie->id,
+            'montant' => 1200,
+            'date' => now(),
+            'note' => 'Autre depense',
+            'imprevue' => false,
+        ]);
+
+        $this->get(route('depenses.index', ['q' => 'marche unique']))
+            ->assertOk()
+            ->assertSee('Courses marche unique')
+            ->assertDontSee('Autre depense');
+    }
+
     public function test_depenses_page_loads(): void
     {
         $this->get(route('depenses.index'))->assertStatus(200);

@@ -18,8 +18,8 @@ class Categorie extends Model
 
     protected $casts = [
         'plafond_mensuel' => 'decimal:2',
-        'is_default'      => 'boolean',
-        'is_active'       => 'boolean',
+        'is_default' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function user(): BelongsTo

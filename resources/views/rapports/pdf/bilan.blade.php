@@ -98,22 +98,22 @@
         <tr>
             <td style="width:25%;padding:8px 10px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:6px;">
                 <div class="kpi-label">Revenu fixe</div>
-                <div class="kpi-value">{{ number_format($salaire, 0, ',', ' ') }} FCFA</div>
+                <div class="kpi-value">{{ money_plain($salaire) }}</div>
             </td>
             <td style="width:4%;"></td>
             <td style="width:25%;padding:8px 10px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:6px;">
                 <div class="kpi-label">Bonus dépensable</div>
-                <div class="kpi-value green">{{ number_format((int)$totalDepensable, 0, ',', ' ') }} FCFA</div>
+                <div class="kpi-value green">{{ money_plain((int)$totalDepensable) }}</div>
             </td>
             <td style="width:4%;"></td>
             <td style="width:25%;padding:8px 10px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:6px;">
                 <div class="kpi-label">Total dépensé</div>
-                <div class="kpi-value red">{{ number_format((int)$totalDepenses, 0, ',', ' ') }} FCFA</div>
+                <div class="kpi-value red">{{ money_plain((int)$totalDepenses) }}</div>
             </td>
             <td style="width:4%;"></td>
             <td style="width:25%;padding:8px 10px;border:1px solid {{ $solde >= 0 ? '#006c49' : '#EF4444' }};background:{{ $solde >= 0 ? '#f0fdf4' : '#fef2f2' }};border-radius:6px;">
                 <div class="kpi-label">Solde disponible</div>
-                <div class="kpi-value {{ $solde >= 0 ? 'green' : 'red' }}">{{ number_format((int)$solde, 0, ',', ' ') }} FCFA</div>
+                <div class="kpi-value {{ $solde >= 0 ? 'green' : 'red' }}">{{ money_plain((int)$solde) }}</div>
             </td>
         </tr>
     </table>
@@ -144,14 +144,14 @@
                             @if($dep->imprevue)<span class="badge badge-red">Imprévue</span>@endif
                         </td>
                         <td>{{ $dep->categorie?->nom ?? 'Autres' }}</td>
-                        <td class="r" style="color:#EF4444;font-weight:700;">{{ number_format((int)$dep->montant, 0, ',', ' ') }}</td>
+                        <td class="r" style="color:#EF4444;font-weight:700;">{{ money_plain((int)$dep->montant) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
                 <tfoot>
                     <tr>
                         <td colspan="3">Total dépenses</td>
-                        <td class="r" style="color:#EF4444;">{{ number_format((int)$totalDepenses, 0, ',', ' ') }} FCFA</td>
+                        <td class="r" style="color:#EF4444;">{{ money_plain((int)$totalDepenses) }}</td>
                     </tr>
                 </tfoot>
             </table>
@@ -175,7 +175,7 @@
                     <tr>
                         <td style="text-transform:capitalize;">{{ $rev->type }}</td>
                         <td>{{ $rev->description ?? '-' }}</td>
-                        <td class="r">{{ number_format((int)$rev->montant_brut, 0, ',', ' ') }}</td>
+                        <td class="r">{{ money_plain((int)$rev->montant_brut) }}</td>
                         <td class="r" style="color:#006c49;">{{ number_format((int)$rev->montant_dispo, 0, ',', ' ') }}</td>
                         <td class="r" style="color:#002452;">{{ number_format((int)$rev->montant_quota, 0, ',', ' ') }}</td>
                     </tr>
@@ -197,7 +197,7 @@
             <div class="cat-row">
                 <div style="display:table;width:100%;margin-bottom:3px;">
                     <span style="display:table-cell;font-size:10px;font-weight:600;color:#1F2937;">{{ $cat['nom'] }}</span>
-                    <span style="display:table-cell;text-align:right;font-size:10px;color:#6B7280;">{{ number_format($cat['total'], 0, ',', ' ') }} FCFA &nbsp; <strong>{{ $pct }}%</strong></span>
+                    <span style="display:table-cell;text-align:right;font-size:10px;color:#6B7280;">{{ number_format($cat['total']) }} &nbsp; <strong>{{ $pct }}%</strong></span>
                 </div>
                 <div class="bar-track">
                     <div class="bar-fill" style="width:{{ $pct }}%;background:{{ $cat['couleur'] }};"></div>
@@ -213,16 +213,16 @@
                 <tbody>
                     <tr>
                         <td style="font-weight:600;">Objectif</td>
-                        <td class="r">{{ number_format((int)$epargne->objectif, 0, ',', ' ') }} FCFA</td>
+                        <td class="r">{{ money_plain((int)$epargne->objectif) }}</td>
                     </tr>
                     <tr>
                         <td style="font-weight:600;color:#006c49;">Réel épargné</td>
-                        <td class="r" style="color:#006c49;font-weight:700;">{{ number_format((int)$epargne->reel, 0, ',', ' ') }} FCFA</td>
+                        <td class="r" style="color:#006c49;font-weight:700;">{{ money_plain((int)$epargne->reel) }}</td>
                     </tr>
                     <tr>
                         <td style="font-weight:600;{{ $epargne->deficit > 0 ? 'color:#EF4444;' : '' }}">Déficit</td>
                         <td class="r" style="{{ $epargne->deficit > 0 ? 'color:#EF4444;font-weight:700;' : 'color:#006c49;' }}">
-                            {{ $epargne->deficit > 0 ? '− '.number_format((int)$epargne->deficit, 0, ',', ' ').' FCFA' : 'Aucun' }}
+                            {{ $epargne->deficit > 0 ? '− '.number_format((int)$epargne->deficit) : 'Aucun' }}
                         </td>
                     </tr>
                     @if($epargne->analyse)
@@ -247,12 +247,12 @@
         <tr>
             <td style="width:48%;padding:8px 10px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:6px;">
                 <div class="kpi-label">Emprunts actifs</div>
-                <div class="kpi-value red">{{ $dettesData['nbEmpruntsActifs'] }} - {{ number_format($dettesData['totalEmpruntsRestant'], 0, ',', ' ') }} FCFA restant</div>
+                <div class="kpi-value red">{{ $dettesData['nbEmpruntsActifs'] }} - {{ money_plain($dettesData['totalEmpruntsRestant']) }} restant</div>
             </td>
             <td style="width:4%;"></td>
             <td style="width:48%;padding:8px 10px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:6px;">
                 <div class="kpi-label">Prêts actifs</div>
-                <div class="kpi-value green">{{ $dettesData['nbPretsActifs'] }} - {{ number_format($dettesData['totalPretsRestant'], 0, ',', ' ') }} FCFA restant</div>
+                <div class="kpi-value green">{{ $dettesData['nbPretsActifs'] }} - {{ money_plain($dettesData['totalPretsRestant']) }} restant</div>
             </td>
         </tr>
     </table>
@@ -274,7 +274,7 @@
             <tr>
                 <td style="text-transform:capitalize;">{{ $d->type }}</td>
                 <td>{{ $d->partie }}</td>
-                <td class="r">{{ number_format((int) $d->montant_initial, 0, ',', ' ') }}</td>
+                <td class="r">{{ money_plain((int) $d->montant_initial) }}</td>
                 <td class="r" style="color:#006c49;">{{ number_format((int) $d->montant_rembourse, 0, ',', ' ') }}</td>
                 <td class="r" style="color:#EF4444;font-weight:700;">{{ number_format((int) $d->montant_restant, 0, ',', ' ') }}</td>
                 <td>
@@ -318,7 +318,7 @@
         <tfoot>
             <tr>
                 <td colspan="3">Total remboursé ce mois</td>
-                <td class="r" style="color:#006c49;">{{ number_format((int) $dettesData['remboursementsMois']->sum('montant'), 0, ',', ' ') }} FCFA</td>
+                <td class="r" style="color:#006c49;">{{ number_format((int) $dettesData['remboursementsMois']->sum('montant')) }}</td>
                 <td></td>
             </tr>
         </tfoot>

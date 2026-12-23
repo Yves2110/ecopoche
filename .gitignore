@@ -3,6 +3,8 @@
 .env
 .env.backup
 .env.production
+.env.testing
+*.zip
 .phpactor.json
 .phpunit.result.cache
 /.fleet

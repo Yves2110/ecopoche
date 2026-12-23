@@ -11,8 +11,13 @@ class CheckActive
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check() && !Auth::user()->is_active) {
+        if (Auth::check() && ! Auth::user()->is_active) {
             Auth::logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
             return redirect()->route('login')
                 ->withErrors(['email' => 'Votre compte a été désactivé. Contactez l\'administrateur.']);
         }

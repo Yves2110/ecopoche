@@ -13,8 +13,8 @@ class Epargne extends Model
 
     protected $casts = [
         'objectif' => 'decimal:2',
-        'reel'     => 'decimal:2',
-        'deficit'  => 'decimal:2',
+        'reel' => 'decimal:2',
+        'deficit' => 'decimal:2',
     ];
 
     public function budget(): BelongsTo
@@ -29,7 +29,10 @@ class Epargne extends Model
 
     public function getPourcentageAttribute(): float
     {
-        if ($this->objectif <= 0) return 0;
+        if ($this->objectif <= 0) {
+            return 0;
+        }
+
         return min(100, round(($this->reel / $this->objectif) * 100, 1));
     }
 }

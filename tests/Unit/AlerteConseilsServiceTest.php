@@ -20,8 +20,8 @@ class AlerteConseilsServiceTest extends TestCase
         $cat = Categorie::factory()->create(['user_id' => $user->id, 'nom' => 'Transport']);
         $budget->depenses()->create([
             'categorie_id' => $cat->id,
-            'montant'      => 50000,
-            'date'         => now(),
+            'montant' => 50000,
+            'date' => now(),
         ]);
 
         $line = AlerteConseilsService::topCategoriesLine($budget);
@@ -33,7 +33,7 @@ class AlerteConseilsServiceTest extends TestCase
     {
         $conseils = AlerteConseilsService::pourType('plafond_depasse', [
             'categorie' => 'Loisirs',
-            'depasse'   => 15000,
+            'depasse' => 15000,
         ]);
 
         $this->assertCount(3, $conseils);

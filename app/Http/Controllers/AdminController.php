@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\CompteProvisoire;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\SessionRevoker;
 use Database\Seeders\CategorieSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -104,12 +105,13 @@ class AdminController extends Controller
 
         (new CategorieSeeder)->createForUser($user);
 
-        try {
-            Mail::to($user->email)->send(new CompteProvisoire($user, $mdpProvisoire));
-        } catch (\Throwable) {
-        }
+        $mailOk = $this->envoyerMotDePasseProvisoire($user, $mdpProvisoire);
 
         $this->logAction($user, 'compte_cree', "Compte créé par l'administrateur.", ['role' => $data['role']]);
+
+        if (! $mailOk) {
+            return back()->with('error', "Compte de {$user->full_name} créé, mais l'e-mail n'a pas pu être envoyé. Réinitialisez le mot de passe pour renvoyer les identifiants.");
+        }
 
         return back()->with('success', "Compte de {$user->full_name} créé. Identifiants envoyés par email.");
     }
@@ -122,8 +124,15 @@ class AdminController extends Controller
         if ($user->id === Auth::id()) {
             return back()->with('error', 'Vous ne pouvez pas désactiver votre propre compte.');
         }
+        if ($user->isSuperAdmin()) {
+            return back()->with('error', 'Impossible de suspendre un autre super administrateur.');
+        }
 
         $user->update(['is_active' => ! $user->is_active]);
+
+        if (! $user->is_active) {
+            SessionRevoker::revoke($user);
+        }
 
         $action = $user->is_active ? 'compte_reactive' : 'compte_suspendu';
         $label = $user->is_active ? 'réactivé' : 'suspendu';
@@ -143,6 +152,9 @@ class AdminController extends Controller
 
         if ($user->isSuperAdmin()) {
             return back()->with('error', 'Impossible d\'accéder au compte d\'un autre super administrateur.');
+        }
+        if (! $user->is_active) {
+            return back()->with('error', 'Impossible d\'accéder à un compte suspendu.');
         }
 
         $adminId = Auth::id();
@@ -165,8 +177,13 @@ class AdminController extends Controller
         }
 
         $admin = User::find($adminId);
-        if (! $admin) {
-            return redirect()->route('dashboard');
+        if (! $admin || ! $admin->is_active || ! $admin->isSuperAdmin()) {
+            session()->forget('impersonnation_id');
+            Auth::logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+
+            return redirect()->route('login');
         }
 
         session()->forget('impersonnation_id');
@@ -214,6 +231,10 @@ class AdminController extends Controller
 
         $user->update($updates);
 
+        if ($mdpChange || ! $user->is_active) {
+            SessionRevoker::revoke($user);
+        }
+
         $desc = "Compte modifié : rôle {$ancienRole} → {$data['role']}.";
         if ($mdpChange) {
             $desc .= ' Mot de passe redéfini manuellement.';
@@ -239,15 +260,33 @@ class AdminController extends Controller
             'password' => Hash::make($nouveauMdp),
             'must_change_password' => true,
         ]);
+        SessionRevoker::revoke($user);
 
-        try {
-            Mail::to($user->email)->send(new CompteProvisoire($user, $nouveauMdp));
-        } catch (\Throwable) {
-        }
+        $mailOk = $this->envoyerMotDePasseProvisoire($user, $nouveauMdp);
 
         $this->logAction($user, 'mdp_reinitialise', 'Mot de passe réinitialisé par l\'administrateur.');
 
-        return back()->with('success', "Mot de passe de {$user->full_name} réinitialisé : {$nouveauMdp}");
+        if (! $mailOk) {
+            return back()->with('error', "Mot de passe de {$user->full_name} réinitialisé, mais l'e-mail n'a pas pu être envoyé. Relancez la réinitialisation après avoir vérifié la messagerie.");
+        }
+
+        return back()->with('success', "Mot de passe de {$user->full_name} réinitialisé. Un e-mail a été envoyé.");
+    }
+
+    private function envoyerMotDePasseProvisoire(User $user, string $motDePasse): bool
+    {
+        try {
+            Mail::to($user->email)->send(new CompteProvisoire($user, $motDePasse));
+
+            return true;
+        } catch (\Throwable $e) {
+            logger()->error('Envoi du mot de passe provisoire impossible.', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 
     public function logs(User $user)

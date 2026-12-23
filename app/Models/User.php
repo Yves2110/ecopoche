@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -31,26 +32,26 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
-            'is_active'         => 'boolean',
-            'quota_taux'           => 'integer',
-            'notifs_email'         => 'boolean',
-            'seuil_attention'      => 'integer',
-            'seuil_critique'       => 'integer',
-            'seuil_plafond_cat'    => 'integer',
+            'password' => 'hashed',
+            'is_active' => 'boolean',
+            'quota_taux' => 'integer',
+            'notifs_email' => 'boolean',
+            'seuil_attention' => 'integer',
+            'seuil_critique' => 'integer',
+            'seuil_plafond_cat' => 'integer',
             'objectif_epargne_pct' => 'integer',
-            'jour_bilan_email'     => 'integer',
-        'jour_debut_mois'      => 'integer',
-            'mode_discret'         => 'boolean',
-            'epargne_salaire_pct'  => 'integer',
-            'onboarding_done'      => 'boolean',
+            'jour_bilan_email' => 'integer',
+            'jour_debut_mois' => 'integer',
+            'mode_discret' => 'boolean',
+            'epargne_salaire_pct' => 'integer',
+            'onboarding_done' => 'boolean',
             'must_change_password' => 'boolean',
         ];
     }
 
     public function getFullNameAttribute(): string
     {
-        $full = trim(($this->prenom ?? '') . ' ' . ($this->nom ?? ''));
+        $full = trim(($this->prenom ?? '').' '.($this->nom ?? ''));
 
         return $full !== '' ? $full : (string) ($this->name ?? '');
     }
@@ -65,29 +66,34 @@ class User extends Authenticatable
         return in_array($this->role, ['super_admin', 'admin']);
     }
 
-    public function budgets(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function budgets(): HasMany
     {
         return $this->hasMany(Budget::class);
     }
 
-    public function categories(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function categories(): HasMany
     {
         return $this->hasMany(Categorie::class);
     }
 
-    public function alertes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function alertes(): HasMany
     {
         return $this->hasMany(Alerte::class);
     }
 
-    public function activityLogs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
     }
 
-    public function dettes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function dettes(): HasMany
     {
         return $this->hasMany(Dette::class);
+    }
+
+    public function objectifsEpargne(): HasMany
+    {
+        return $this->hasMany(ObjectifEpargne::class);
     }
 
     public function budgetDuMois(int $mois, int $annee): ?Budget

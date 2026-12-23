@@ -41,7 +41,7 @@
             <span class="badge-yellow">Période</span>
         </div>
         <p class="kpi-label">Total dépensé</p>
-        <p class="kpi-value">{{ number_format((int)$totalMois, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value">{{ money((int)$totalMois) }}</p>
     </div>
     <div class="kpi-card">
         <div class="flex justify-between items-start mb-3">
@@ -49,7 +49,7 @@
             <span class="badge-blue">Vue</span>
         </div>
         <p class="kpi-label">{{ $vue === 'jour' ? 'Jour' : ($vue === 'semaine' ? 'Semaine' : 'Vue') }}</p>
-        <p class="kpi-value">{{ number_format((int)$totalVue, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value">{{ money((int)$totalVue) }}</p>
     </div>
     <div class="kpi-card">
         <div class="flex justify-between items-start mb-3">
@@ -63,7 +63,7 @@
             <span class="material-symbols-outlined {{ $soldeRestant >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">account_balance</span>
         </div>
         <p class="kpi-label {{ $soldeRestant >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">Solde restant</p>
-        <p class="kpi-value {{ $soldeRestant >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">{{ number_format((int)$soldeRestant, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value {{ $soldeRestant >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">{{ money((int)$soldeRestant) }}</p>
     </div>
 </div>
 
@@ -84,9 +84,9 @@
 
                 {{-- Montant --}}
                 <div>
-                    <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant (FCFA)</label>
+                    <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant ({{ devise() }})</label>
                     <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden focus-within:border-[#002452] focus-within:ring-2 focus-within:ring-blue-100 bg-white">
-                        <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">FCFA</span>
+                        <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">{{ devise() }}</span>
                         <input type="number" name="montant" min="1" step="1" inputmode="numeric" pattern="[0-9]*"
                                required placeholder="0"
                                class="flex-1 pr-3 py-2.5 text-sm bg-transparent outline-none" />
@@ -197,7 +197,7 @@
                                 <span class="badge-red">{{ $pct }}%</span>
                             @endif
                         </div>
-                        <span class="text-xs font-bold text-[#1F2937]">{{ number_format($total, 0, ',', "\u{00A0}") }}</span>
+                        <span class="text-xs font-bold text-[#1F2937]">{{ money($total) }}</span>
                     </div>
                     @if($plafond)
                     <div class="progress-bar-track">
@@ -205,7 +205,7 @@
                              style="width: {{ $pct }}%"></div>
                     </div>
                     <p class="text-[9px] text-[#6B7280] mt-0.5">
-                        {{ number_format($total, 0, ',', "\u{00A0}") }} / {{ number_format($plafond, 0, ',', "\u{00A0}") }} FCFA
+                        {{ number_format($total, 0, ',', "\u{00A0}") }} / {{ number_format($plafond) }}
                     </p>
                     @endif
                 </div>
@@ -224,21 +224,46 @@
                     @elseif($vue === 'semaine') Dépenses de la semaine
                     @else Dépenses du mois
                     @endif
-                    <span class="text-[#6B7280] font-normal text-sm">({{ $depenses->count() }})</span>
+                    <span class="text-[#6B7280] font-normal text-sm">({{ $depenses->total() }})</span>
                 </h3>
                 <span class="font-headline font-bold text-base text-[#EF4444]">
-                    − {{ number_format((int)$totalVue, 0, ',', "\u{00A0}") }} FCFA
+                    − {{ money((int)$totalVue) }}
                 </span>
             </div>
+
+            <form method="GET" action="{{ route('depenses.index') }}" class="px-5 py-3 border-b border-[#E5E7EB] bg-[#F8FAFC] grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <input type="hidden" name="mois" value="{{ $mois }}" />
+                <input type="hidden" name="annee" value="{{ $annee }}" />
+                <input type="hidden" name="vue" value="{{ $vue }}" />
+                <label class="sr-only" for="depense-q">Rechercher une dépense</label>
+                <input id="depense-q" type="search" name="q" value="{{ $recherche }}" placeholder="Rechercher une note ou catégorie"
+                       class="sm:col-span-2 w-full px-3 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:border-[#002452]" />
+                <label class="sr-only" for="depense-categorie">Filtrer par catégorie</label>
+                <select id="depense-categorie" name="categorie_id" class="w-full px-3 py-2 border border-[#E5E7EB] rounded-lg text-sm bg-white">
+                    <option value="">Toutes les catégories</option>
+                    @foreach($categories as $cat)
+                    <option value="{{ $cat->id }}" @selected((string) $categorieId === (string) $cat->id)>{{ $cat->nom }}</option>
+                    @endforeach
+                </select>
+                <div class="flex gap-2">
+                    <label class="sr-only" for="depense-imprevue">Filtrer les imprévues</label>
+                    <select id="depense-imprevue" name="imprevue" class="flex-1 px-3 py-2 border border-[#E5E7EB] rounded-lg text-sm bg-white">
+                        <option value="">Toutes</option>
+                        <option value="1" @selected($filtreImprevue === '1')>Imprévues</option>
+                        <option value="0" @selected($filtreImprevue === '0')>Hors imprévus</option>
+                    </select>
+                    <button type="submit" class="btn-primary text-xs px-3">Filtrer</button>
+                </div>
+            </form>
 
             @if($depenses->isEmpty())
             <div class="p-10 text-center">
                 <span class="material-symbols-outlined text-5xl text-[#E5E7EB]">receipt_long</span>
-                <p class="text-sm text-[#6B7280] mt-2">Aucune dépense enregistrée.</p>
+                <p class="text-sm text-[#6B7280] mt-2">{{ $recherche !== '' || $categorieId || $filtreImprevue !== null && $filtreImprevue !== '' ? 'Aucune dépense ne correspond à la recherche.' : 'Aucune dépense enregistrée.' }}</p>
             </div>
             @else
             {{-- Groupement par date --}}
-            @foreach($depenses->groupBy(fn($d) => $d->date->format('Y-m-d')) as $dateStr => $groupe)
+            @foreach($depenses->getCollection()->groupBy(fn($d) => $d->date->format('Y-m-d')) as $dateStr => $groupe)
             @php $dateCarbon = \Carbon\Carbon::parse($dateStr); @endphp
             <div class="border-b border-[#E5E7EB] last:border-0">
                 <div class="px-5 py-2 bg-[#F8FAFC] flex items-center justify-between">
@@ -246,7 +271,7 @@
                         {{ $dateCarbon->isToday() ? "Aujourd'hui" : ($dateCarbon->isYesterday() ? 'Hier' : $dateCarbon->translatedFormat('l d M')) }}
                     </span>
                     <span class="text-xs font-bold text-[#EF4444]">
-                        − {{ number_format((int)$groupe->sum('montant'), 0, ',', "\u{00A0}") }} FCFA
+                        − {{ money((int)$groupe->sum('montant')) }}
                     </span>
                 </div>
                 @foreach($groupe as $depense)
@@ -272,7 +297,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="font-bold text-sm text-[#EF4444]">
-                            − {{ number_format((int)$depense->montant, 0, ',', "\u{00A0}") }} FCFA
+                            − {{ money((int)$depense->montant) }}
                         </span>
                         @if(!($estPeriodePassee ?? false))
                         <button type="button" @click="editing = !editing"
@@ -335,6 +360,11 @@
                 @endforeach
             </div>
             @endforeach
+            @if($depenses->hasPages())
+            <div class="px-5 py-3 border-t border-[#E5E7EB]">
+                {{ $depenses->links() }}
+            </div>
+            @endif
             @endif
         </div>
     </div>

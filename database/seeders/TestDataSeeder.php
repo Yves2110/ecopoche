@@ -4,13 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\Budget;
 use App\Models\Categorie;
-use App\Models\Depense;
 use App\Models\Epargne;
 use App\Models\QuotaLog;
-use App\Models\Revenu;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class TestDataSeeder extends Seeder
 {
@@ -20,10 +19,10 @@ class TestDataSeeder extends Seeder
 
         // Épargne sur salaire : 8% du salaire fixe mis en réserve automatiquement
         $epargnesSalairePct = 8;
-        $quotaTaux          = 30; // 30% des bonus/extras → dépensable ce mois
+        $quotaTaux = 30; // 30% des bonus/extras → dépensable ce mois
 
         // Mise à jour ciblée : ne toucher qu'au paramètre épargne salaire
-        \Illuminate\Support\Facades\DB::table('users')
+        DB::table('users')
             ->where('id', $user->id)
             ->update(['epargne_salaire_pct' => $epargnesSalairePct]);
 
@@ -285,22 +284,22 @@ class TestDataSeeder extends Seeder
                 $dispo = $r['montant_brut'] - $quota;                          // réserve (épargne bonus)
 
                 $revenu = $budget->revenus()->create([
-                    'type'           => $r['type'],
-                    'montant_brut'   => $r['montant_brut'],
-                    'montant_quota'  => $quota,
-                    'montant_dispo'  => $dispo,
+                    'type' => $r['type'],
+                    'montant_brut' => $r['montant_brut'],
+                    'montant_quota' => $quota,
+                    'montant_dispo' => $dispo,
                     'quota_applique' => true,
-                    'description'    => $r['description'],
-                    'date'           => Carbon::createFromDate($sc['annee'], $sc['mois'], $r['jour'])->format('Y-m-d'),
+                    'description' => $r['description'],
+                    'date' => Carbon::createFromDate($sc['annee'], $sc['mois'], $r['jour'])->format('Y-m-d'),
                 ]);
 
                 QuotaLog::create([
-                    'revenu_id'               => $revenu->id,
-                    'montant_brut'            => $r['montant_brut'],
-                    'montant_quota'           => $quota,
-                    'montant_dispo'           => $dispo,
-                    'taux'                    => $quotaTaux,
-                    'debloquer'               => 0,
+                    'revenu_id' => $revenu->id,
+                    'montant_brut' => $r['montant_brut'],
+                    'montant_quota' => $quota,
+                    'montant_dispo' => $dispo,
+                    'taux' => $quotaTaux,
+                    'debloquer' => 0,
                     'justification_deblocage' => null,
                 ]);
             }
@@ -308,32 +307,34 @@ class TestDataSeeder extends Seeder
             // Dépenses
             foreach ($sc['depenses'] as $d) {
                 $cat = $categories->get($d['cat']);
-                if (!$cat) continue;
+                if (! $cat) {
+                    continue;
+                }
 
                 $budget->depenses()->create([
                     'categorie_id' => $cat->id,
-                    'montant'      => $d['montant'],
-                    'date'         => Carbon::createFromDate($sc['annee'], $sc['mois'], rand(5, 25))->format('Y-m-d'),
-                    'note'         => $d['note'],
-                    'imprevue'     => $d['imprevue'] ?? false,
+                    'montant' => $d['montant'],
+                    'date' => Carbon::createFromDate($sc['annee'], $sc['mois'], rand(5, 25))->format('Y-m-d'),
+                    'note' => $d['note'],
+                    'imprevue' => $d['imprevue'] ?? false,
                 ]);
             }
 
             // Épargne enregistrée = salaire_pct + bonus_réserve
             Epargne::create([
                 'budget_id' => $budget->id,
-                'objectif'  => $sc['epargne_objectif'],
-                'reel'      => $epargneReel,
-                'deficit'   => max(0, $sc['epargne_objectif'] - $epargneReel),
-                'analyse'   => null,
+                'objectif' => $sc['epargne_objectif'],
+                'reel' => $epargneReel,
+                'deficit' => max(0, $sc['epargne_objectif'] - $epargneReel),
+                'analyse' => null,
             ]);
 
             $this->command->line(
-                "  {$sc['annee']}-" . str_pad($sc['mois'], 2, '0', STR_PAD_LEFT) .
+                "  {$sc['annee']}-".str_pad($sc['mois'], 2, '0', STR_PAD_LEFT).
                 " | Salaire {$salaire} | Épargne salaire {$epargneSalaire} | Épargne bonus {$epargneBonus} | Épargne reel {$epargneReel}"
             );
         }
 
-        $this->command->info('✅ 12 mois 2025 seedés — épargne = salaire(' . $epargnesSalairePct . '%) + bonus(réserve ' . (100 - $quotaTaux) . '%)');
+        $this->command->info('✅ 12 mois 2025 seedés — épargne = salaire('.$epargnesSalairePct.'%) + bonus(réserve '.(100 - $quotaTaux).'%)');
     }
 }

@@ -47,15 +47,15 @@
             <div class="success-banner">
                 <div class="title">Félicitations, cette dette est entièrement soldée !</div>
                 <div class="sub">
-                    Montant total de {{ number_format((int) $dette->montant_initial, 0, ',', "\u{00A0}") }} FCFA
-                    - dernier paiement de {{ number_format((int) $montant, 0, ',', "\u{00A0}") }} FCFA.
+                    Montant total de {{ money_plain((int) $dette->montant_initial) }}
+                    - dernier paiement de {{ money_plain((int) $montant) }}.
                 </div>
             </div>
         @else
             <div class="info-banner">
-                <div class="title">Paiement de {{ number_format((int) $montant, 0, ',', "\u{00A0}") }} FCFA enregistré</div>
+                <div class="title">Paiement de {{ money_plain((int) $montant) }} enregistré</div>
                 <div class="sub">
-                    Il reste {{ number_format((int) $dette->montant_restant, 0, ',', "\u{00A0}") }} FCFA à {{ $dette->type === 'emprunt' ? 'rembourser' : 'recevoir' }}.
+                    Il reste {{ money_plain((int) $dette->montant_restant) }} à {{ $dette->type === 'emprunt' ? 'rembourser' : 'recevoir' }}.
                 </div>
             </div>
         @endif
@@ -64,10 +64,10 @@
         <table class="details">
             <tr><td>Type</td><td>{{ ucfirst($dette->type) }}</td></tr>
             <tr><td>Contrepartie</td><td>{{ $dette->partie }}</td></tr>
-            <tr><td>Montant initial</td><td>{{ number_format((int) $dette->montant_initial, 0, ',', "\u{00A0}") }} FCFA</td></tr>
-            <tr><td>Ce paiement</td><td style="color:#006c49; font-weight:700;">+ {{ number_format((int) $montant, 0, ',', "\u{00A0}") }} FCFA</td></tr>
-            <tr><td>Total remboursé</td><td>{{ number_format((int) $dette->montant_rembourse, 0, ',', "\u{00A0}") }} FCFA</td></tr>
-            <tr><td>Restant dû</td><td style="color:{{ $estSolde ? '#006c49' : '#DC2626' }};">{{ number_format((int) $dette->montant_restant, 0, ',', "\u{00A0}") }} FCFA</td></tr>
+            <tr><td>Montant initial</td><td>{{ money_plain((int) $dette->montant_initial) }}</td></tr>
+            <tr><td>Ce paiement</td><td style="color:#006c49; font-weight:700;">+ {{ money_plain((int) $montant) }}</td></tr>
+            <tr><td>Total remboursé</td><td>{{ money_plain((int) $dette->montant_rembourse) }}</td></tr>
+            <tr><td>Restant dû</td><td style="color:{{ $estSolde ? '#006c49' : '#DC2626' }};">{{ money_plain((int) $dette->montant_restant) }}</td></tr>
         </table>
 
         <div class="progress-bar">

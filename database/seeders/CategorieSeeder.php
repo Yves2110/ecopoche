@@ -24,10 +24,10 @@ class CategorieSeeder extends Seeder
                 Categorie::firstOrCreate(
                     ['user_id' => $user->id, 'nom' => $cat['nom']],
                     array_merge($cat, [
-                        'user_id'    => $user->id,
-                        'type'       => 'depense',
+                        'user_id' => $user->id,
+                        'type' => 'depense',
                         'is_default' => true,
-                        'is_active'  => true,
+                        'is_active' => true,
                     ])
                 );
             }
@@ -40,10 +40,10 @@ class CategorieSeeder extends Seeder
             Categorie::firstOrCreate(
                 ['user_id' => $user->id, 'nom' => $cat['nom']],
                 array_merge($cat, [
-                    'user_id'    => $user->id,
-                    'type'       => 'depense',
+                    'user_id' => $user->id,
+                    'type' => 'depense',
                     'is_default' => true,
-                    'is_active'  => true,
+                    'is_active' => true,
                 ])
             );
         }

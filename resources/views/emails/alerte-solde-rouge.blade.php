@@ -56,9 +56,9 @@
       <div class="sub">
         Votre budget de <strong>{{ $moisLabel }}</strong> atteint <strong>{{ $barWidth }}%</strong> de consommation.
         @if($solde < 0)
-          Solde négatif : <strong>{{ number_format((int)abs($solde), 0, ',', "\u{00A0}") }} FCFA</strong> de dépassement.
+          Solde négatif : <strong>{{ money_plain((int)abs($solde)) }}</strong> de dépassement.
         @else
-          Solde restant : <strong>{{ number_format((int)$solde, 0, ',', "\u{00A0}") }} FCFA</strong>.
+          Solde restant : <strong>{{ money_plain((int)$solde) }}</strong>.
         @endif
       </div>
     </div>
@@ -66,11 +66,11 @@
     <div class="kpi-row">
       <div class="kpi">
         <div class="label">Budget total</div>
-        <div class="value">{{ number_format((int)$budgetTotal, 0, ',', "\u{00A0}") }} FCFA</div>
+        <div class="value">{{ money_plain((int)$budgetTotal) }}</div>
       </div>
       <div class="kpi red">
         <div class="label">Solde restant</div>
-        <div class="value">{{ number_format((int)$solde, 0, ',', "\u{00A0}") }} FCFA</div>
+        <div class="value">{{ money_plain((int)$solde) }}</div>
       </div>
     </div>
 

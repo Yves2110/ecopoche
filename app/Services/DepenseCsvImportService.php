@@ -49,8 +49,8 @@ class DepenseCsvImportService
         );
 
         $imported = 0;
-        $skipped  = 0;
-        $errors   = [];
+        $skipped = 0;
+        $errors = [];
         $dataRows = 0;
 
         foreach ($lines as $index => $line) {
@@ -79,27 +79,29 @@ class DepenseCsvImportService
             $dataRows++;
             if ($dataRows > self::MAX_ROWS) {
                 throw ValidationException::withMessages([
-                    'csv' => 'Maximum ' . self::MAX_ROWS . ' lignes de dépenses.',
+                    'csv' => 'Maximum '.self::MAX_ROWS.' lignes de dépenses.',
                 ]);
             }
 
-            $dateRaw   = trim($cols[0]);
-            $catNom    = trim($cols[1]);
-            $note      = isset($cols[2]) ? trim($cols[2]) : '';
+            $dateRaw = trim($cols[0]);
+            $catNom = trim($cols[1]);
+            $note = isset($cols[2]) ? trim($cols[2]) : '';
             $montantRaw = trim($cols[3] ?? '');
-            $imprevue  = isset($cols[4]) && in_array(mb_strtolower(trim($cols[4])), ['oui', '1', 'true', 'yes'], true);
+            $imprevue = isset($cols[4]) && in_array(mb_strtolower(trim($cols[4])), ['oui', '1', 'true', 'yes'], true);
 
             try {
                 $date = $this->parseDate($dateRaw);
             } catch (\InvalidArgumentException $e) {
                 $errors[] = "Ligne {$lineNum} : date invalide.";
                 $skipped++;
+
                 continue;
             }
 
             if (! BudgetPeriodService::dateDansPeriode($user, $date, $mois, $annee)) {
                 $errors[] = "Ligne {$lineNum} : date hors de la période sélectionnée.";
                 $skipped++;
+
                 continue;
             }
 
@@ -108,6 +110,7 @@ class DepenseCsvImportService
             if (! $categorie) {
                 $errors[] = "Ligne {$lineNum} : catégorie « {$catNom} » introuvable.";
                 $skipped++;
+
                 continue;
             }
 
@@ -115,15 +118,16 @@ class DepenseCsvImportService
             if ($montant < 1) {
                 $errors[] = "Ligne {$lineNum} : montant invalide.";
                 $skipped++;
+
                 continue;
             }
 
             $budget->depenses()->create([
                 'categorie_id' => $categorie->id,
-                'montant'      => $montant,
-                'date'         => $date,
-                'note'         => $note !== '' ? mb_substr($note, 0, 255) : null,
-                'imprevue'     => $imprevue,
+                'montant' => $montant,
+                'date' => $date,
+                'note' => $note !== '' ? mb_substr($note, 0, 255) : null,
+                'imprevue' => $imprevue,
             ]);
             $imported++;
         }

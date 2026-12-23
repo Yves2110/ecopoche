@@ -13,9 +13,9 @@ class AuthTest extends TestCase
     private function makeUser(array $attrs = []): User
     {
         return User::factory()->create(array_merge([
-            'password'  => bcrypt('password'),
+            'password' => bcrypt('password'),
             'is_active' => true,
-            'role'      => 'user',
+            'role' => 'user',
         ], $attrs));
     }
 
@@ -34,14 +34,14 @@ class AuthTest extends TestCase
     {
         $user = $this->makeUser(['email' => 'test@ecopoche.com']);
         $this->post('/login', ['email' => 'test@ecopoche.com', 'password' => 'password'])
-             ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('dashboard'));
     }
 
     public function test_login_with_wrong_password_fails(): void
     {
         $user = $this->makeUser(['email' => 'test@ecopoche.com']);
         $this->post('/login', ['email' => 'test@ecopoche.com', 'password' => 'wrongpass'])
-             ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('email');
     }
 
     public function test_inactive_user_is_kicked_after_login(): void
@@ -74,8 +74,8 @@ class AuthTest extends TestCase
     {
         $user = $this->makeUser();
         $this->actingAs($user)
-             ->post('/logout')
-             ->assertRedirect(route('login'));
+            ->post('/logout')
+            ->assertRedirect(route('login'));
     }
 
     public function test_rate_limiting_after_5_failed_attempts(): void
@@ -87,10 +87,6 @@ class AuthTest extends TestCase
         }
 
         $response = $this->post('/login', ['email' => 'brute@ecopoche.com', 'password' => 'wrong']);
-        // Le middleware throttle:login bloque après 5 tentatives (429) ou erreur session
-        $this->assertTrue(
-            $response->status() === 429 || $response->status() === 302,
-            'Expected 429 (throttled) or 302 (redirect with error), got ' . $response->status()
-        );
+        $response->assertStatus(429);
     }
 }

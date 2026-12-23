@@ -14,8 +14,8 @@ trait ResolvesBudgetPeriod
     protected function resolveMoisAnnee(Request $request, User $user, bool $allowFuture = false): array
     {
         $courant = BudgetPeriodService::resolvePeriode($user);
-        $mois    = (int) $request->get('mois', $courant['mois']);
-        $annee   = (int) $request->get('annee', $courant['annee']);
+        $mois = (int) $request->get('mois', $courant['mois']);
+        $annee = (int) $request->get('annee', $courant['annee']);
 
         if (! $allowFuture && BudgetPeriodService::estPeriodeFuture($user, $mois, $annee)) {
             return $courant;

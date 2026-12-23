@@ -19,10 +19,10 @@ class Dette extends Model
 
     protected $casts = [
         'montant_initial' => 'decimal:2',
-        'interet_pct'     => 'decimal:2',
-        'affecte_budget'  => 'boolean',
-        'date_operation'  => 'date',
-        'date_echeance'   => 'date',
+        'interet_pct' => 'decimal:2',
+        'affecte_budget' => 'boolean',
+        'date_operation' => 'date',
+        'date_echeance' => 'date',
     ];
 
     protected $appends = ['montant_rembourse', 'montant_restant', 'pct_rembourse', 'est_en_retard'];
@@ -41,6 +41,14 @@ class Dette extends Model
 
     public function getMontantRembourseAttribute(): float
     {
+        if (array_key_exists('remboursements_sum_montant', $this->attributes)) {
+            return (float) $this->attributes['remboursements_sum_montant'];
+        }
+
+        if ($this->relationLoaded('remboursements')) {
+            return (float) $this->remboursements->sum('montant');
+        }
+
         return (float) $this->remboursements()->sum('montant');
     }
 
@@ -51,7 +59,10 @@ class Dette extends Model
 
     public function getPctRembourseAttribute(): float
     {
-        if ($this->montant_initial <= 0) return 0;
+        if ($this->montant_initial <= 0) {
+            return 0;
+        }
+
         return min(100, round($this->montant_rembourse / $this->montant_initial * 100, 1));
     }
 
@@ -68,9 +79,9 @@ class Dette extends Model
     public function recalculerStatut(): void
     {
         $this->statut = match (true) {
-            $this->montant_restant <= 0.01            => 'solde',
-            $this->est_en_retard                       => 'en_retard',
-            default                                    => 'actif',
+            $this->montant_restant <= 0.01 => 'solde',
+            $this->est_en_retard => 'en_retard',
+            default => 'actif',
         };
         $this->save();
     }

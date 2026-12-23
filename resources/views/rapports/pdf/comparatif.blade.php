@@ -56,17 +56,17 @@
     <tr>
         <td width="24%" style="padding:7px 9px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:4px;">
             <div class="lbl">Total Revenus</div>
-            <div class="val">{{ number_format($totalRevenu,0,',',' ') }} <span style="font-size:8px;font-weight:400;color:#6B7280;">FCFA</span></div>
+            <div class="val">{{ money_plain($totalRevenu) }}</div>
         </td>
         <td width="2%"></td>
         <td width="24%" style="padding:7px 9px;border:1px solid #EF4444;background:#fef2f2;border-radius:4px;">
             <div class="lbl">Total Dépenses</div>
-            <div class="val val-r">{{ number_format($totalDepenses,0,',',' ') }} <span style="font-size:8px;font-weight:400;">FCFA</span></div>
+            <div class="val val-r">{{ number_format($totalDepenses,0,',',' ') }} <span style="font-size:8px;font-weight:400;">{{ devise() }}</span></div>
         </td>
         <td width="2%"></td>
         <td width="24%" style="padding:7px 9px;border:1px solid #006c49;background:#f0fdf4;border-radius:4px;">
             <div class="lbl">Total Épargné</div>
-            <div class="val val-g">{{ number_format($totalEpargne,0,',',' ') }} <span style="font-size:8px;font-weight:400;">FCFA</span></div>
+            <div class="val val-g">{{ number_format($totalEpargne,0,',',' ') }} <span style="font-size:8px;font-weight:400;">{{ devise() }}</span></div>
         </td>
         <td width="2%"></td>
         <td width="22%" style="padding:7px 9px;border:1px solid #E5E7EB;background:#F8FAFC;border-radius:4px;">
@@ -269,12 +269,12 @@
     <tr>
         <td width="48%" style="padding:6px 9px;border:1px solid #EF4444;background:#fef2f2;border-radius:4px;">
             <div class="lbl">Emprunts actifs</div>
-            <div class="val val-r">{{ $dettesData['nbEmpruntsActifs'] }} <span style="font-size:8px;font-weight:400;">- {{ number_format($dettesData['totalEmpruntsRestant'],0,',',' ') }} FCFA restant</span></div>
+            <div class="val val-r">{{ $dettesData['nbEmpruntsActifs'] }} <span style="font-size:8px;font-weight:400;">- {{ number_format($dettesData['totalEmpruntsRestant']) }} restant</span></div>
         </td>
         <td width="4%"></td>
         <td width="48%" style="padding:6px 9px;border:1px solid #006c49;background:#f0fdf4;border-radius:4px;">
             <div class="lbl">Prêts actifs</div>
-            <div class="val val-g">{{ $dettesData['nbPretsActifs'] }} <span style="font-size:8px;font-weight:400;">- {{ number_format($dettesData['totalPretsRestant'],0,',',' ') }} FCFA restant</span></div>
+            <div class="val val-g">{{ $dettesData['nbPretsActifs'] }} <span style="font-size:8px;font-weight:400;">- {{ money_plain($dettesData['totalPretsRestant']) }} restant</span></div>
         </td>
     </tr>
 </table>

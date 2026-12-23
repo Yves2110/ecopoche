@@ -27,7 +27,8 @@ class DettesController extends Controller
         if ($statutFiltre) {
             $query->where('statut', $statutFiltre);
         }
-        $dettes = $query->orderByRaw("CASE statut WHEN 'en_retard' THEN 1 WHEN 'actif' THEN 2 ELSE 3 END")
+        $dettes = $query->withSum('remboursements as remboursements_sum_montant', 'montant')
+            ->orderByRaw("CASE statut WHEN 'en_retard' THEN 1 WHEN 'actif' THEN 2 ELSE 3 END")
             ->orderBy('date_echeance')
             ->orderByDesc('date_operation')
             ->get();
@@ -35,20 +36,22 @@ class DettesController extends Controller
         // Stats globales par type
         $stats = [
             'emprunts' => [
-                'total'   => (float) Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', '!=', 'solde')->sum('montant_initial'),
-                'count'   => Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', '!=', 'solde')->count(),
-                'retard'  => Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', 'en_retard')->count(),
+                'total' => (float) Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', '!=', 'solde')->sum('montant_initial'),
+                'count' => Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', '!=', 'solde')->count(),
+                'retard' => Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', 'en_retard')->count(),
             ],
             'prets' => [
-                'total'   => (float) Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', '!=', 'solde')->sum('montant_initial'),
-                'count'   => Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', '!=', 'solde')->count(),
-                'retard'  => Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', 'en_retard')->count(),
+                'total' => (float) Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', '!=', 'solde')->sum('montant_initial'),
+                'count' => Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', '!=', 'solde')->count(),
+                'retard' => Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', 'en_retard')->count(),
             ],
         ];
 
         // Soustraire les remboursements pour les vrais "restants"
-        $stats['emprunts']['restant'] = (float) Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', '!=', 'solde')->get()->sum('montant_restant');
-        $stats['prets']['restant']    = (float) Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', '!=', 'solde')->get()->sum('montant_restant');
+        $stats['emprunts']['restant'] = (float) Dette::where('user_id', $user->id)->where('type', 'emprunt')->where('statut', '!=', 'solde')
+            ->withSum('remboursements as remboursements_sum_montant', 'montant')->get()->sum('montant_restant');
+        $stats['prets']['restant'] = (float) Dette::where('user_id', $user->id)->where('type', 'pret')->where('statut', '!=', 'solde')
+            ->withSum('remboursements as remboursements_sum_montant', 'montant')->get()->sum('montant_restant');
 
         $periodeCourante = BudgetPeriodService::resolvePeriode($user);
         $periodeLabelCourante = BudgetPeriodService::label(
@@ -65,36 +68,37 @@ class DettesController extends Controller
     public function show(Dette $dette)
     {
         $this->authorize('view', $dette);
-        $dette->load('remboursements');
+        $dette->load('remboursements')->loadSum('remboursements as remboursements_sum_montant', 'montant');
+
         return view('dettes.show', compact('dette'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
-            'type'             => ['required', 'in:emprunt,pret'],
-            'partie'           => ['required', 'string', 'max:120'],
-            'montant_initial'  => ['required', 'numeric', 'min:1'],
-            'date_operation'   => ['required', 'date'],
-            'date_echeance'    => ['nullable', 'date', 'after_or_equal:date_operation'],
-            'interet_pct'      => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'affecte_budget'   => ['boolean'],
-            'note'             => ['nullable', 'string'],
+            'type' => ['required', 'in:emprunt,pret'],
+            'partie' => ['required', 'string', 'max:120'],
+            'montant_initial' => ['required', 'numeric', 'min:1'],
+            'date_operation' => ['required', 'date'],
+            'date_echeance' => ['nullable', 'date', 'after_or_equal:date_operation'],
+            'interet_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'affecte_budget' => ['boolean'],
+            'note' => ['nullable', 'string'],
         ]);
 
         DB::transaction(function () use ($data, $request) {
             $user = Auth::user();
             $dette = Dette::create([
-                'user_id'         => $user->id,
-                'type'            => $data['type'],
-                'partie'          => $data['partie'],
+                'user_id' => $user->id,
+                'type' => $data['type'],
+                'partie' => $data['partie'],
                 'montant_initial' => $data['montant_initial'],
-                'date_operation'  => $data['date_operation'],
-                'date_echeance'   => $data['date_echeance'] ?? null,
-                'interet_pct'     => $data['interet_pct'] ?? null,
-                'affecte_budget'  => $request->boolean('affecte_budget'),
-                'note'            => $data['note'] ?? null,
-                'statut'          => 'actif',
+                'date_operation' => $data['date_operation'],
+                'date_echeance' => $data['date_echeance'] ?? null,
+                'interet_pct' => $data['interet_pct'] ?? null,
+                'affecte_budget' => $request->boolean('affecte_budget'),
+                'note' => $data['note'] ?? null,
+                'statut' => 'actif',
             ]);
 
             if ($dette->affecte_budget) {
@@ -103,7 +107,7 @@ class DettesController extends Controller
         });
 
         return redirect()->route('dettes.index', ['type' => $data['type']])
-            ->with('success', ucfirst($data['type']) . ' enregistré avec succès.');
+            ->with('success', ucfirst($data['type']).' enregistré avec succès.');
     }
 
     public function update(Request $request, Dette $dette)
@@ -111,12 +115,12 @@ class DettesController extends Controller
         $this->authorize('update', $dette);
 
         $data = $request->validate([
-            'partie'           => ['required', 'string', 'max:120'],
-            'montant_initial'  => ['required', 'numeric', 'min:1'],
-            'date_operation'   => ['required', 'date'],
-            'date_echeance'    => ['nullable', 'date', 'after_or_equal:date_operation'],
-            'interet_pct'      => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'note'             => ['nullable', 'string'],
+            'partie' => ['required', 'string', 'max:120'],
+            'montant_initial' => ['required', 'numeric', 'min:1'],
+            'date_operation' => ['required', 'date'],
+            'date_echeance' => ['nullable', 'date', 'after_or_equal:date_operation'],
+            'interet_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'note' => ['nullable', 'string'],
         ]);
 
         $dette->update($data);
@@ -140,24 +144,24 @@ class DettesController extends Controller
         $this->authorize('update', $dette);
 
         $data = $request->validate([
-            'montant'        => ['required', 'numeric', 'min:1'],
-            'date'           => ['required', 'date'],
+            'montant' => ['required', 'numeric', 'min:1'],
+            'date' => ['required', 'date'],
             'affecte_budget' => ['boolean'],
-            'note'           => ['nullable', 'string'],
+            'note' => ['nullable', 'string'],
         ]);
 
         // Empêcher de payer plus que le restant
         if ($data['montant'] > $dette->montant_restant + 0.01) {
-            return back()->withErrors(['montant' => 'Le montant dépasse le restant dû (' . number_format($dette->montant_restant, 0, ',', "\u{00A0}") . ' FCFA).'])->withInput();
+            return back()->withErrors(['montant' => 'Le montant dépasse le restant dû ('.money($dette->montant_restant).').'])->withInput();
         }
 
         $estSolde = false;
         DB::transaction(function () use ($data, $dette, $request, &$estSolde) {
             $rb = $dette->remboursements()->create([
-                'montant'        => $data['montant'],
-                'date'           => $data['date'],
+                'montant' => $data['montant'],
+                'date' => $data['date'],
                 'affecte_budget' => $request->boolean('affecte_budget'),
-                'note'           => $data['note'] ?? null,
+                'note' => $data['note'] ?? null,
             ]);
 
             if ($rb->affecte_budget) {
@@ -179,7 +183,7 @@ class DettesController extends Controller
 
         $msg = $estSolde
             ? '🎉 Félicitations, cette opération est entièrement soldée !'
-            : 'Paiement enregistré. Reste à payer : ' . number_format((int) $dette->fresh()->montant_restant, 0, ',', "\u{00A0}") . ' FCFA.';
+            : 'Paiement enregistré. Reste à payer : '.money((int) $dette->fresh()->montant_restant).'.';
 
         return back()->with('success', $msg);
     }
@@ -220,7 +224,7 @@ class DettesController extends Controller
             ['salaire_fixe' => 0, 'solde_charges' => 0, 'epargne_objectif' => 0]
         );
 
-        $estRevenu = ($dette->type === 'emprunt' && !$rb) || ($dette->type === 'pret' && $rb);
+        $estRevenu = ($dette->type === 'emprunt' && ! $rb) || ($dette->type === 'pret' && $rb);
 
         if ($estRevenu) {
             $description = $rb
@@ -230,16 +234,16 @@ class DettesController extends Controller
             // Sans quota 30/70 : 100 % dépensable (montant_dispo), pas de réserve
             Revenu::withoutEvents(function () use ($budget, $dette, $rb, $montant, $date, $description) {
                 Revenu::create([
-                    'budget_id'        => $budget->id,
-                    'dette_id'         => $dette->id,
+                    'budget_id' => $budget->id,
+                    'dette_id' => $dette->id,
                     'remboursement_id' => $rb?->id,
-                    'type'             => 'extra',
-                    'montant_brut'     => $montant,
-                    'montant_quota'    => 0,
-                    'montant_dispo'    => $montant,
-                    'quota_applique'   => false,
-                    'date'             => $date,
-                    'description'      => $description,
+                    'type' => 'extra',
+                    'montant_brut' => $montant,
+                    'montant_quota' => 0,
+                    'montant_dispo' => $montant,
+                    'quota_applique' => false,
+                    'date' => $date,
+                    'description' => $description,
                 ]);
             });
         } else {
@@ -248,12 +252,12 @@ class DettesController extends Controller
             $categorie = Categorie::firstOrCreate(
                 ['user_id' => $user->id, 'nom' => $nomCat],
                 [
-                    'icone'      => $rb ? 'payments' : 'handshake',
-                    'couleur'    => $rb ? '#DC2626' : '#7C3AED',
-                    'type'       => 'depense',
+                    'icone' => $rb ? 'payments' : 'handshake',
+                    'couleur' => $rb ? '#DC2626' : '#7C3AED',
+                    'type' => 'depense',
                     'is_default' => false,
-                    'is_active'  => true,
-                    'ordre'      => 999,
+                    'is_active' => true,
+                    'ordre' => 999,
                 ]
             );
 
@@ -262,14 +266,14 @@ class DettesController extends Controller
                 : "Prêt à {$dette->partie}";
 
             Depense::create([
-                'budget_id'        => $budget->id,
-                'dette_id'         => $dette->id,
+                'budget_id' => $budget->id,
+                'dette_id' => $dette->id,
                 'remboursement_id' => $rb?->id,
-                'categorie_id'     => $categorie->id,
-                'montant'          => $montant,
-                'date'             => $date,
-                'note'             => $note,
-                'imprevue'         => false,
+                'categorie_id' => $categorie->id,
+                'montant' => $montant,
+                'date' => $date,
+                'note' => $note,
+                'imprevue' => false,
             ]);
         }
     }

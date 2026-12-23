@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\User;
+use App\Services\AlerteService;
 use App\Services\BudgetPeriodService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,9 +82,9 @@ class BudgetPeriodServiceTest extends TestCase
             'meta' => ['mois' => 5, 'annee' => 2026],
         ]);
 
-        $n = \App\Services\AlerteService::cloturerAlertesPeriodesExpirees($user);
+        $n = AlerteService::cloturerAlertesPeriodesExpirees($user);
 
         $this->assertSame(1, $n);
-        $this->assertSame(0, \App\Services\AlerteService::compterNonLues($user->fresh()));
+        $this->assertSame(0, AlerteService::compterNonLues($user->fresh()));
     }
 }

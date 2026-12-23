@@ -17,6 +17,7 @@ class EnsurePasswordIsChanged
                 'logout',
                 'profil.index',
                 'profil.update.password',
+                'admin.stop_impersonner',
             ];
 
             if (! $request->routeIs(...$allowed)) {

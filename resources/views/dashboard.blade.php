@@ -2,6 +2,10 @@
     pageSubtitle="{{ $periodeLabel ?? \Carbon\Carbon::createFromDate($annee, $mois, 1)->translatedFormat('F Y') }}"
     monthSelector :period-mois="$mois" :period-annee="$annee" :periode-label="$periodeLabel" period-route="dashboard">
 
+<div class="mb-4 sm:hidden">
+    <x-period-nav :mois="$mois" :annee="$annee" :periode-label="$periodeLabel" route-name="dashboard" />
+</div>
+
 @if(isset($variationDepensesPct) || isset($topCategorie))
 <div class="grid grid-cols-3 gap-3 mb-4 max-md:grid-cols-1">
     <div class="soft-card p-3 min-w-0">
@@ -19,14 +23,14 @@
         <p class="text-[10px] font-bold uppercase text-[#6B7280] mb-0.5 leading-tight">Catégorie #1</p>
         @if($topCategorie)
         <p class="text-base font-bold text-[#002452] truncate leading-tight">{{ $topCategorie['nom'] }}</p>
-        <p class="text-[11px] text-[#6B7280]">{{ number_format($topCategorie['total'], 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="text-[11px] text-[#6B7280]">{{ money($topCategorie['total']) }}</p>
         @else
         <p class="text-xs text-[#6B7280]">Aucune dépense</p>
         @endif
     </div>
     <div class="soft-card p-3 min-w-0">
         <p class="text-[10px] font-bold uppercase text-[#6B7280] mb-0.5 leading-tight">Projection fin de mois</p>
-        <p class="text-base font-bold text-[#002452] leading-tight">{{ number_format($projectionDepenses ?? 0, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="text-base font-bold text-[#002452] leading-tight">{{ money($projectionDepenses ?? 0) }}</p>
         <p class="text-[11px] text-[#6B7280] leading-snug">Au rythme actuel</p>
     </div>
 </div>
@@ -85,7 +89,7 @@
             <span class="material-symbols-outlined text-2xl" style="color:#6ffbbe;font-variation-settings:'FILL' 1;">savings</span>
         </div>
         <div class="mt-3">
-            <p class="font-headline text-2xl font-bold text-white">{{ number_format($epMoisTotal, 0, ',', "\u{00A0}") }} <span class="text-sm font-normal text-white/60">FCFA</span></p>
+            <p class="font-headline text-2xl font-bold text-white">{{ money($epMoisTotal) }}</p>
         </div>
         <div class="mt-4 pt-3 border-t border-white/10 grid grid-cols-2 gap-3">
             <div>
@@ -137,7 +141,7 @@
                      style="width:{{ $objPct }}%; background-color:{{ $objCfg['accent'] }}"></div>
             </div>
             @if($objectifActif && $objRestant > 0)
-            <p class="text-[10px] text-white/40 mt-1.5">Reste {{ number_format($objRestant, 0, ',', "\u{00A0}") }} FCFA</p>
+            <p class="text-[10px] text-white/40 mt-1.5">Reste {{ number_format($objRestant) }}</p>
             @endif
         </div>
     </div>
@@ -156,7 +160,7 @@
                 </div>
                 <div>
                     <p class="text-[10px] font-bold uppercase text-[#6B7280]">Je dois</p>
-                    <p class="text-base font-bold text-[#DC2626]">{{ number_format((int)$dettesStats['emprunts_restant'], 0, ',', "\u{00A0}") }} <span class="text-xs font-semibold">FCFA</span></p>
+                    <p class="text-base font-bold text-[#DC2626]">{{ money((int)$dettesStats['emprunts_restant']) }}</p>
                 </div>
             </div>
             @if(($dettesStats['retards'] ?? 0) > 0)
@@ -194,7 +198,7 @@
                 </div>
                 <div>
                     <p class="text-[10px] font-bold uppercase text-[#6B7280]">On me doit</p>
-                    <p class="text-base font-bold text-[#7C3AED]">{{ number_format((int)$dettesStats['prets_restant'], 0, ',', "\u{00A0}") }} <span class="text-xs font-semibold">FCFA</span></p>
+                    <p class="text-base font-bold text-[#7C3AED]">{{ number_format((int)$dettesStats['prets_restant'], 0, ',', "\u{00A0}") }} <span class="text-xs font-semibold">{{ devise() }}</span></p>
                 </div>
             </div>
         </div>
@@ -230,7 +234,7 @@
             <span class="badge-green">Fixe</span>
         </div>
         <p class="kpi-label">Revenu fixe</p>
-        <p class="kpi-value">{{ number_format((int)$budget->salaire_fixe, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value">{{ money((int)$budget->salaire_fixe) }}</p>
     </div>
 
     <div class="kpi-card border-[#006c49]/20 bg-[#006c49]/5">
@@ -239,7 +243,7 @@
             <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">30% bonus</span>
         </div>
         <p class="kpi-label text-[#006c49]">Bonus dépensable</p>
-        <p class="kpi-value text-[#006c49]">{{ number_format((int)$totalDepensable, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value text-[#006c49]">{{ money((int)$totalDepensable) }}</p>
     </div>
 
     <div class="kpi-card">
@@ -248,7 +252,7 @@
             <span class="badge-yellow">Ce mois</span>
         </div>
         <p class="kpi-label">Total dépensé</p>
-        <p class="kpi-value">{{ number_format((int)$totalDepenses, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value">{{ money((int)$totalDepenses) }}</p>
     </div>
 
     <div class="kpi-card {{ $soldeDisponible >= 0 ? 'border-[#006c49]/30 bg-[#006c49]/5' : 'border-[#EF4444]/30 bg-[#EF4444]/5' }}">
@@ -256,7 +260,7 @@
             <span class="material-symbols-outlined text-lg {{ $soldeDisponible >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">show_chart</span>
         </div>
         <p class="kpi-label {{ $soldeDisponible >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">Solde disponible</p>
-        <p class="kpi-value {{ $soldeDisponible >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">{{ number_format((int)$soldeDisponible, 0, ',', "\u{00A0}") }} FCFA</p>
+        <p class="kpi-value {{ $soldeDisponible >= 0 ? 'text-[#006c49]' : 'text-[#EF4444]' }}">{{ money((int)$soldeDisponible) }}</p>
     </div>
 </div>
 
@@ -291,7 +295,7 @@
                 <canvas id="chartDonut"></canvas>
                 <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <span class="text-[9px] text-[#6B7280] font-bold uppercase">Total</span>
-                    <span class="font-headline font-bold text-xs text-[#1F2937]">{{ number_format((int)$totalDepenses, 0, ',', "\u{00A0}") }}</span>
+                    <span class="font-headline font-bold text-xs text-[#1F2937]">{{ money((int)$totalDepenses) }}</span>
                 </div>
             </div>
             <div class="flex-1 space-y-2">
@@ -366,7 +370,7 @@
                         </span>
                     </td>
                     <td class="px-5 py-3 hidden sm:table-cell text-xs text-[#6B7280]">{{ $dep->date->translatedFormat('d M Y') }}</td>
-                    <td class="px-5 py-3 text-right font-bold text-[#EF4444]">− {{ number_format((int)$dep->montant, 0, ',', "\u{00A0}") }} FCFA</td>
+                    <td class="px-5 py-3 text-right font-bold text-[#EF4444]">− {{ number_format((int)$dep->montant) }}</td>
                 </tr>
                 @empty
                 <tr>
@@ -429,7 +433,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 plugins: { legend: { display: false }, tooltip: {
                     callbacks: {
                         title: ctx => ctx[0].label,
-                        label: ctx => '  ' + ctx.parsed.toLocaleString('fr-FR') + ' FCFA'
+                        label: ctx => '  ' + window.ecopocheMoney(ctx.parsed)
                     }
                 }}
             }

@@ -18,13 +18,13 @@ return new class extends Migration
         });
 
         // Migrer les données existantes : séparer name en prenom + nom
-        \DB::table('users')->orderBy('id')->each(function ($u) {
-            $parts  = explode(' ', trim($u->name), 2);
+        DB::table('users')->orderBy('id')->each(function ($u) {
+            $parts = explode(' ', trim($u->name), 2);
             $prenom = $parts[0] ?? '';
-            $nom    = $parts[1] ?? '';
-            \DB::table('users')->where('id', $u->id)->update([
+            $nom = $parts[1] ?? '';
+            DB::table('users')->where('id', $u->id)->update([
                 'prenom' => $prenom,
-                'nom'    => $nom,
+                'nom' => $nom,
             ]);
         });
     }

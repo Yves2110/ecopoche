@@ -16,19 +16,19 @@ class RecapHebdomadaire extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public function __construct(
-        public User   $user,
+        public User $user,
         public Budget $budget,
-        public float  $totalDepenses,
-        public float  $budgetTotal,
-        public float  $solde,
-        public float  $ratio,
-        public array  $topCategories,
+        public float $totalDepenses,
+        public float $budgetTotal,
+        public float $solde,
+        public float $ratio,
+        public array $topCategories,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'EcoPoche — Récapitulatif budgétaire de la semaine',
+            subject: 'EcoPoche — Récapitulatif budgétaire mensuel',
         );
     }
 

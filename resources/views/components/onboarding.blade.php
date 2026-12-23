@@ -28,7 +28,9 @@
     }
 </style>
 
-<div x-data="onboarding()" x-show="show" x-cloak class="onboarding-overlay">
+<div x-data="onboarding()" x-show="show" x-cloak class="onboarding-overlay"
+     role="dialog" aria-modal="true" aria-labelledby="onboarding-title"
+     @keydown.escape.window="show = false">
     <div class="onboarding-card">
         {{-- Progress bar --}}
         <div style="height:4px;background:#E5E7EB;">
@@ -60,7 +62,7 @@
                     <div style="width:72px;height:72px;margin:0 auto 20px;border-radius:50%;background:linear-gradient(135deg,#002452,#003d7a);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,36,82,0.3);">
                         <span class="material-symbols-outlined" style="color:#fff;font-size:36px;">waving_hand</span>
                     </div>
-                    <h2 style="font-size:22px;font-weight:800;color:#002452;margin-bottom:8px;font-family:'Manrope',sans-serif;">Bienvenue sur EcoPoche !</h2>
+                    <h2 id="onboarding-title" style="font-size:22px;font-weight:800;color:#002452;margin-bottom:8px;font-family:'Manrope',sans-serif;">Bienvenue sur EcoPoche !</h2>
                     <p style="font-size:14px;color:#6B7280;line-height:1.6;max-width:380px;margin:0 auto;">
                         Votre assistant de gestion budgétaire intelligent. Suivez ce guide pour configurer votre période, vos revenus et vos alertes.
                     </p>

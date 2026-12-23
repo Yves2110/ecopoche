@@ -40,14 +40,14 @@
                 <span class="badge-blue">{{ $objectifs->count() }} objectif(s)</span>
             </div>
             <p class="kpi-label">Cible totale</p>
-            <p class="kpi-value">{{ number_format($totalCible, 0, ',', "\u{00A0}") }} FCFA</p>
+            <p class="kpi-value">{{ money($totalCible) }}</p>
         </div>
         <div class="kpi-card border-[#006c49]/30 bg-[#006c49]/5">
             <div class="flex justify-between items-start mb-3">
                 <span class="material-symbols-outlined text-[#006c49]">account_balance_wallet</span>
             </div>
             <p class="kpi-label text-[#006c49]">Total accumulé</p>
-            <p class="kpi-value text-[#006c49]">{{ number_format($totalActuel, 0, ',', "\u{00A0}") }} FCFA</p>
+            <p class="kpi-value text-[#006c49]">{{ money($totalActuel) }}</p>
         </div>
         <div class="kpi-card col-span-2 lg:col-span-1">
             <div class="flex justify-between items-start mb-3">
@@ -89,9 +89,9 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant cible (FCFA)</label>
+                        <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant cible ({{ devise() }})</label>
                         <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden focus-within:border-[#002452] bg-white">
-                            <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap">FCFA</span>
+                            <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap">{{ devise() }}</span>
                             <input type="number" name="montant_cible" min="1" step="1" inputmode="numeric"
                                    x-model="cible"
                                    class="flex-1 pr-3 py-2.5 text-sm bg-transparent outline-none" placeholder="0" required />
@@ -187,8 +187,8 @@
                         </div>
                     </div>
                     <div class="text-right flex-shrink-0">
-                        <p class="font-bold text-sm text-[#1F2937]">{{ number_format((int)$obj->montant_actuel, 0, ',', "\u{00A0}") }} FCFA</p>
-                        <p class="text-[11px] text-[#6B7280]">sur {{ number_format((int)$obj->montant_cible, 0, ',', "\u{00A0}") }} FCFA</p>
+                        <p class="font-bold text-sm text-[#1F2937]">{{ money((int)$obj->montant_actuel) }}</p>
+                        <p class="text-[11px] text-[#6B7280]">sur {{ money((int)$obj->montant_cible) }}</p>
                     </div>
                 </div>
 
@@ -197,7 +197,7 @@
                     <div class="flex justify-between text-xs mb-1">
                         <span class="font-semibold" style="color: {{ $obj->couleur }}">{{ $pct }}%</span>
                         @if(!$obj->atteint)
-                            <span class="text-[#6B7280]">Reste : {{ number_format($restant, 0, ',', "\u{00A0}") }} FCFA</span>
+                            <span class="text-[#6B7280]">Reste : {{ money($restant) }}</span>
                         @endif
                     </div>
                     <div class="h-3 bg-[#E5E7EB] rounded-full overflow-hidden">
@@ -210,7 +210,7 @@
                 <p class="text-[11px] text-[#6B7280] mb-3 flex items-center gap-1">
                     <span class="material-symbols-outlined text-sm text-[#F59E0B]">lightbulb</span>
                     Pour atteindre l'objectif à temps : épargner environ
-                    <strong class="text-[#002452]">{{ number_format($mensuelSugg, 0, ',', "\u{00A0}") }} FCFA/mois</strong>
+                    <strong class="text-[#002452]">{{ money($mensuelSugg) }}/mois</strong>
                 </p>
                 @endif
 
@@ -239,9 +239,9 @@
                           class="flex gap-2 items-end">
                         @csrf
                         <div class="flex-1">
-                            <label class="text-[10px] font-bold text-[#6B7280] uppercase mb-1 block">Montant à verser (FCFA)</label>
+                            <label class="text-[10px] font-bold text-[#6B7280] uppercase mb-1 block">Montant à verser ({{ devise() }})</label>
                             <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden bg-white focus-within:border-[#002452]">
-                                <span class="pl-3 text-xs font-bold text-[#6B7280]">FCFA</span>
+                                <span class="pl-3 text-xs font-bold text-[#6B7280]">{{ devise() }}</span>
                                 <input type="number" name="montant" min="1" step="1" inputmode="numeric"
                                        max="{{ $restant }}" placeholder="0"
                                        class="flex-1 pr-3 py-2 text-sm bg-transparent outline-none" required />
@@ -290,14 +290,14 @@
                 <span class="badge-blue">{{ $periodeLabel }}</span>
             </div>
             <p class="kpi-label">Objectif de la période</p>
-            <p class="kpi-value">{{ number_format($objMois, 0, ',', "\u{00A0}") }} FCFA</p>
+            <p class="kpi-value">{{ money($objMois) }}</p>
         </div>
         <div class="kpi-card {{ $reelMois >= $objMois && $objMois > 0 ? 'border-[#006c49]/30 bg-[#006c49]/5' : '' }}">
             <div class="flex justify-between items-start mb-3">
                 <span class="material-symbols-outlined {{ $reelMois >= $objMois && $objMois > 0 ? 'text-[#006c49]' : 'text-[#6B7280]' }}">account_balance_wallet</span>
             </div>
             <p class="kpi-label {{ $reelMois >= $objMois && $objMois > 0 ? 'text-[#006c49]' : '' }}">Réel épargné</p>
-            <p class="kpi-value {{ $reelMois >= $objMois && $objMois > 0 ? 'text-[#006c49]' : '' }}">{{ number_format($reelMois, 0, ',', "\u{00A0}") }} FCFA</p>
+            <p class="kpi-value {{ $reelMois >= $objMois && $objMois > 0 ? 'text-[#006c49]' : '' }}">{{ money($reelMois) }}</p>
         </div>
         <div class="kpi-card {{ $defMois > 0 ? 'border-[#EF4444]/30 bg-[#EF4444]/5' : '' }}">
             <div class="flex justify-between items-start mb-3">
@@ -306,7 +306,7 @@
             <p class="kpi-label {{ $defMois > 0 ? 'text-[#EF4444]' : '' }}">Déficit</p>
             <p class="kpi-value {{ $defMois > 0 ? 'text-[#EF4444]' : 'text-[#006c49]' }}">
                 @if($defMois > 0)
-                    − {{ number_format($defMois, 0, ',', "\u{00A0}") }} FCFA
+                    − {{ money($defMois) }}
                 @else
                     <span class="flex items-center gap-1"><span class="material-symbols-outlined text-base">check_circle</span> Aucun</span>
                 @endif
@@ -339,9 +339,9 @@
                     @csrf
 
                     <div>
-                        <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Objectif mensuel (FCFA)</label>
+                        <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Objectif mensuel ({{ devise() }})</label>
                         <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden focus-within:border-[#002452] bg-white">
-                            <span class="pl-3 text-xs font-bold text-[#6B7280]">FCFA</span>
+                            <span class="pl-3 text-xs font-bold text-[#6B7280]">{{ devise() }}</span>
                             <input type="number" name="objectif" min="0" step="1" inputmode="numeric"
                                    x-model="objectif"
                                    class="flex-1 pr-3 py-2.5 text-sm bg-transparent outline-none" placeholder="0" />
@@ -349,9 +349,9 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant réellement épargné (FCFA)</label>
+                        <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Montant réellement épargné ({{ devise() }})</label>
                         <div class="flex items-center gap-2 border border-[#E5E7EB] rounded-lg overflow-hidden focus-within:border-[#002452] bg-white">
-                            <span class="pl-3 text-xs font-bold text-[#6B7280]">FCFA</span>
+                            <span class="pl-3 text-xs font-bold text-[#6B7280]">{{ devise() }}</span>
                             <input type="number" name="reel" min="0" step="1" inputmode="numeric"
                                    x-model="reel"
                                    class="flex-1 pr-3 py-2.5 text-sm bg-transparent outline-none" placeholder="0" />
@@ -373,7 +373,7 @@
                         </div>
                         <template x-if="objectif > reel">
                             <p class="text-[10px] text-[#EF4444] font-semibold"
-                               x-text="'Déficit : − ' + Number(objectif - reel).toLocaleString('fr-FR') + ' FCFA'"></p>
+                               x-text="'Déficit : − ' + window.ecopocheMoney(objectif - reel)"></p>
                         </template>
                         <template x-if="reel >= objectif && objectif > 0">
                             <p class="text-[10px] text-[#006c49] font-semibold">Objectif atteint !</p>
@@ -459,10 +459,10 @@
                         <tfoot class="bg-[#F8FAFC] border-t-2 border-[#E5E7EB] text-sm font-bold">
                             <tr>
                                 <td class="px-5 py-3 text-[#1F2937]">Total 12 mois</td>
-                                <td class="px-5 py-3 text-right">{{ number_format((int)$totalObjectif, 0, ',', "\u{00A0}") }} FCFA</td>
-                                <td class="px-5 py-3 text-right text-[#006c49]">{{ number_format((int)$totalReel, 0, ',', "\u{00A0}") }} FCFA</td>
+                                <td class="px-5 py-3 text-right">{{ money((int)$totalObjectif) }}</td>
+                                <td class="px-5 py-3 text-right text-[#006c49]">{{ money((int)$totalReel) }}</td>
                                 <td class="px-5 py-3 text-right {{ $totalDeficit > 0 ? 'text-[#EF4444]' : 'text-[#006c49]' }}">
-                                    {{ $totalDeficit > 0 ? '− '.number_format((int)$totalDeficit, 0, ',', "\u{00A0}") : '0' }} {{ $totalDeficit > 0 ? 'FCFA' : '' }}
+                                    {{ $totalDeficit > 0 ? '− '.money((int)$totalDeficit) : '0' }}
                                 </td>
                                 <td class="px-5 py-3 text-center text-[#002452]">{{ $tauxRealisation }}%</td>
                             </tr>
@@ -515,7 +515,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: ctx => '  ' + ctx.dataset.label + ' : ' + ctx.parsed.y.toLocaleString('fr-FR') + ' FCFA'
+                        label: ctx => '  ' + ctx.dataset.label + ' : ' + window.ecopocheMoney(ctx.parsed.y)
                     }
                 }
             },

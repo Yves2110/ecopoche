@@ -23,8 +23,8 @@
             <input type="hidden" name="token" value="{{ $token }}" />
 
             <div>
-                <label class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Email</label>
-                <input type="email" name="email" value="{{ old('email', $email) }}" required readonly
+                <label for="email" class="block text-xs font-semibold text-[#6B7280] mb-1.5 uppercase tracking-wide">Email</label>
+                <input id="email" type="email" name="email" value="{{ old('email', $email) }}" required readonly autocomplete="email"
                        class="w-full px-3.5 py-2.5 border border-[#E5E7EB] rounded-xl text-sm bg-[#F8FAFC] text-[#6B7280] cursor-not-allowed" />
             </div>
 

@@ -52,7 +52,7 @@
             <div class="grid grid-cols-3 gap-3 mb-4">
                 <div class="p-3 bg-[#F8FAFC] rounded-lg">
                     <p class="text-[10px] font-semibold uppercase text-[#6B7280]">Initial</p>
-                    <p class="text-base font-bold text-[#1F2937]">{{ number_format((int)$dette->montant_initial, 0, ',', "\u{00A0}") }}</p>
+                    <p class="text-base font-bold text-[#1F2937]">{{ money((int)$dette->montant_initial) }}</p>
                 </div>
                 <div class="p-3 bg-[#006c49]/5 rounded-lg">
                     <p class="text-[10px] font-semibold uppercase text-[#006c49]">Remboursé</p>
@@ -110,7 +110,7 @@
             @forelse($dette->remboursements as $rb)
                 <div class="flex items-center justify-between py-3 border-b border-[#E5E7EB] last:border-0">
                     <div>
-                        <p class="text-sm font-semibold text-[#1F2937]">{{ number_format((int)$rb->montant, 0, ',', "\u{00A0}") }} FCFA</p>
+                        <p class="text-sm font-semibold text-[#1F2937]">{{ number_format((int)$rb->montant) }}</p>
                         <p class="text-xs text-[#6B7280]">{{ $rb->date->translatedFormat('d M Y') }}@if($rb->affecte_budget) · <span class="text-[#006c49]">Budget affecté</span>@endif</p>
                         @if($rb->note)<p class="text-xs text-[#6B7280] italic mt-0.5">{{ $rb->note }}</p>@endif
                     </div>
@@ -145,7 +145,7 @@
                 <form method="POST" action="{{ route('dettes.remboursement.store', $dette) }}" class="space-y-3">
                     @csrf
                     <div>
-                        <label class="block text-xs font-semibold text-[#374151] mb-1">Montant (max {{ number_format((int)$dette->montant_restant, 0, ',', "\u{00A0}") }} FCFA)</label>
+                        <label class="block text-xs font-semibold text-[#374151] mb-1">Montant (max {{ money((int)$dette->montant_restant) }})</label>
                         <input type="number" name="montant" required min="1" max="{{ $dette->montant_restant }}" step="1"
                                value="{{ old('montant') }}"
                                class="w-full border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm">

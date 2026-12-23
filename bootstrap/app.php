@@ -2,10 +2,15 @@
 
 require __DIR__.'/force-dotenv-db.php';
 
+use App\Http\Middleware\CheckActive;
+use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\EnsurePasswordIsChanged;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,9 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Headers de sécurité HTTP sur toutes les réponses
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
-        // Vérification compte actif sur toutes les requêtes authentifiées
-        $middleware->append(\App\Http\Middleware\CheckActive::class);
+        $middleware->append(SecurityHeaders::class);
+
+        $middleware->validateCsrfTokens(except: ['cron']);
+
+        $trustedProxies = env('TRUSTED_PROXIES');
+        if (is_string($trustedProxies) && $trustedProxies !== '') {
+            $middleware->trustProxies(at: $trustedProxies === '*' ? '*' : array_map('trim', explode(',', $trustedProxies)));
+        }
 
         // Désactiver la vérification CSRF en environnement de test
         if (env('APP_ENV') === 'testing') {
@@ -25,19 +35,20 @@ return Application::configure(basePath: dirname(__DIR__))
         }
 
         $middleware->alias([
-            'role'             => \App\Http\Middleware\CheckRole::class,
-            'active'           => \App\Http\Middleware\CheckActive::class,
-            'password.changed' => \App\Http\Middleware\EnsurePasswordIsChanged::class,
+            'role' => CheckRole::class,
+            'active' => CheckActive::class,
+            'password.changed' => EnsurePasswordIsChanged::class,
         ]);
 
         $middleware->appendToGroup('web', [
-            \App\Http\Middleware\EnsurePasswordIsChanged::class,
+            CheckActive::class,
+            EnsurePasswordIsChanged::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
+        $exceptions->render(function (HttpException $e, Request $request) {
             $code = $e->getStatusCode();
-            if (in_array($code, [403, 404, 429, 500]) && !$request->expectsJson()) {
+            if (in_array($code, [403, 404, 429, 500]) && ! $request->expectsJson()) {
                 return response()->view("errors.{$code}", ['exception' => $e], $code);
             }
         });

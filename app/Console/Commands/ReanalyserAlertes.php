@@ -11,11 +11,12 @@ use Illuminate\Console\Command;
 class ReanalyserAlertes extends Command
 {
     protected $signature = 'alertes:reanalyser {--mois=} {--annee=}';
+
     protected $description = 'Supprime les alertes du mois courant et les regénère avec les calculs à jour';
 
     public function handle(): void
     {
-        $mois  = (int) ($this->option('mois')  ?? now()->month);
+        $mois = (int) ($this->option('mois') ?? now()->month);
         $annee = (int) ($this->option('annee') ?? now()->year);
 
         $this->info("Réanalyse des alertes pour {$mois}/{$annee}...");
@@ -25,6 +26,7 @@ class ReanalyserAlertes extends Command
             ->get(['id', 'meta'])
             ->filter(function ($a) use ($mois, $annee) {
                 $meta = is_array($a->meta) ? $a->meta : (json_decode($a->meta ?? '[]', true) ?: []);
+
                 return ($meta['mois'] ?? null) == $mois && ($meta['annee'] ?? null) == $annee;
             })
             ->pluck('id');
@@ -45,7 +47,9 @@ class ReanalyserAlertes extends Command
                 ->where('annee', $annee)
                 ->first();
 
-            if (!$budget) continue;
+            if (! $budget) {
+                continue;
+            }
 
             AlerteService::analyserBudget($user, $budget);
             $count++;

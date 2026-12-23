@@ -12,8 +12,8 @@ class Remboursement extends Model
     ];
 
     protected $casts = [
-        'montant'        => 'decimal:2',
-        'date'           => 'date',
+        'montant' => 'decimal:2',
+        'date' => 'date',
         'affecte_budget' => 'boolean',
     ];
 
