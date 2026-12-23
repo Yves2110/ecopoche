@@ -70,6 +70,7 @@
         seuilPlaf: {{ $seuilPlaf }},
         objEp: {{ $objEpPct }},
         epS: {{ (int)($user->epargne_salaire_pct ?? 0) }},
+        objS: {{ (int)($user->objectifs_salaire_pct ?? 10) }},
         discret: {{ $user->mode_discret ? 'true' : 'false' }},
         notifs: {{ $user->notifs_email ? 'true' : 'false' }},
      }">
@@ -331,6 +332,29 @@
                         0% = pas d'épargne sur salaire. Ajustez entre 1% et 50% selon votre discipline financière.
                     </p>
                     @error('epargne_salaire_pct')<p class="text-[#EF4444] text-xs mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                {{-- Taux alloué aux objectifs d'épargne --}}
+                <div class="mb-5">
+                    <div class="flex items-center justify-between mb-1">
+                        <div>
+                            <label class="text-xs font-semibold text-[#1F2937] uppercase tracking-wide flex items-center gap-1">
+                                <span class="material-symbols-outlined text-sm text-[#002452]">flag</span>
+                                Taux alloué aux objectifs
+                            </label>
+                            <p class="text-[10px] text-[#9CA3AF] mt-0.5">% du salaire dépensable, prélevé en plus de l’épargne mensuelle</p>
+                        </div>
+                        <span class="text-base font-headline font-bold text-[#002452]" x-text="objS + '%'"></span>
+                    </div>
+                    <input type="range" name="objectifs_salaire_pct" min="0" max="20" step="1" x-model="objS"
+                           class="w-full h-2 bg-[#E5E7EB] rounded-full appearance-none cursor-pointer accent-[#002452]" />
+                    <div class="flex justify-between text-[10px] text-[#9CA3AF] mt-0.5">
+                        <span>0% - désactivé</span><span>10%</span><span>20% max</span>
+                    </div>
+                    <p class="text-[10px] text-[#9CA3AF] mt-1 italic">
+                        S’applique seulement s’il existe un objectif non atteint. L’épargne sur salaire fixe et la réserve bonus y sont versées automatiquement. L’échéance la plus proche est servie en premier.
+                    </p>
+                    @error('objectifs_salaire_pct')<p class="text-[#EF4444] text-xs mt-1">{{ $message }}</p>@enderror
                 </div>
 
                 {{-- Devise --}}

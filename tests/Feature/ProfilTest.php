@@ -94,6 +94,7 @@ class ProfilTest extends TestCase
             'seuil_plafond_cat' => 75,
             'objectif_epargne_pct' => 15,
             'epargne_salaire_pct' => 10,
+            'objectifs_salaire_pct' => 10,
             'jour_bilan_email' => 5,
             'mode_discret' => '0',
         ], $overrides);
@@ -112,6 +113,7 @@ class ProfilTest extends TestCase
             'seuil_plafond_cat' => 75,
             'objectif_epargne_pct' => 15,
             'epargne_salaire_pct' => 10,
+            'objectifs_salaire_pct' => 10,
             'jour_bilan_email' => 5,
         ]);
     }
@@ -146,5 +148,11 @@ class ProfilTest extends TestCase
     {
         $this->put(route('profil.update.preferences'), $this->validPrefsPayload(['epargne_salaire_pct' => 60]))
             ->assertSessionHasErrors('epargne_salaire_pct');
+    }
+
+    public function test_objectifs_salaire_pct_max_20(): void
+    {
+        $this->put(route('profil.update.preferences'), $this->validPrefsPayload(['objectifs_salaire_pct' => 25]))
+            ->assertSessionHasErrors('objectifs_salaire_pct');
     }
 }

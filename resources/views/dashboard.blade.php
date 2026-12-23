@@ -76,6 +76,8 @@
     // Card 2 : Épargne du mois = épargne salaire + réserve bonus
     $epMoisPctSalaire = $epargne_salaire_pct;
     $epMoisSalaire    = (int) $epargneSalaire;
+    $epMoisObjectifs  = (int) ($prelevementObjectifs ?? 0);
+    $epMoisPctObj     = (int) ($objectifsSalairePct ?? 0);
     $epMoisReserve    = (int) $totalReserve;
     $epMoisTotal      = (int) $epargneNaturelle;
 @endphp
@@ -91,10 +93,14 @@
         <div class="mt-3">
             <p class="font-headline text-2xl font-bold text-white">{{ money($epMoisTotal) }}</p>
         </div>
-        <div class="mt-4 pt-3 border-t border-white/10 grid grid-cols-2 gap-3">
+        <div class="mt-4 pt-3 border-t border-white/10 grid grid-cols-3 gap-2 max-sm:grid-cols-1">
             <div>
                 <p class="text-[10px] text-white/50 font-bold uppercase">Sur salaire ({{ $epMoisPctSalaire }}%)</p>
                 <p class="text-sm font-bold text-white mt-0.5">{{ number_format($epMoisSalaire, 0, ',', "\u{00A0}") }}</p>
+            </div>
+            <div>
+                <p class="text-[10px] text-white/50 font-bold uppercase">Objectifs ({{ $epMoisPctObj }}%)</p>
+                <p class="text-sm font-bold text-white mt-0.5">{{ number_format($epMoisObjectifs, 0, ',', "\u{00A0}") }}</p>
             </div>
             <div>
                 <p class="text-[10px] text-white/50 font-bold uppercase">Réserve bonus</p>

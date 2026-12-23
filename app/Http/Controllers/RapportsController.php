@@ -8,6 +8,7 @@ use App\Models\Remboursement;
 use App\Models\Revenu;
 use App\Models\User;
 use App\Services\BudgetPeriodService;
+use App\Services\EpargneObjectifService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -64,14 +65,17 @@ class RapportsController extends Controller
             $bonusDepensable = (int) Revenu::sumDepensable($revenus);
             $bonusEpargne = (int) Revenu::sumReserve($revenus);
 
-            $epargnesSalairePct = (int) ($user->epargne_salaire_pct ?? 0);
-            $epargneSalaire = (int) round($salaire * $epargnesSalairePct / 100);
+            $objectifsService = app(EpargneObjectifService::class);
+            $epargneSalaire = $budget
+                ? (int) round($objectifsService->epargneSalaire($user, $budget))
+                : 0;
+            $prelevementObjectifs = (int) round($objectifsService->prelevementPourPeriode($user, $mois, $annee));
 
             $totalDep = (int) $depenses->sum('montant');
-            $revenuTotal = $salaire - $epargneSalaire + $bonusDepensable;
+            $revenuTotal = $salaire - $epargneSalaire - $prelevementObjectifs + $bonusDepensable;
             $solde = $revenuTotal - $totalDep;
 
-            $epargne = (int) ($budget?->epargne?->reel ?? ($epargneSalaire + $bonusEpargne));
+            $epargne = (int) ($budget?->epargne?->reel ?? ($epargneSalaire + $prelevementObjectifs + $bonusEpargne));
 
             $data[] = [
                 'label' => BudgetPeriodService::label($user, $mois, $annee),
@@ -80,6 +84,7 @@ class RapportsController extends Controller
                 'salaire' => $salaire,
                 'bonus_dispo' => $bonusDepensable,
                 'epargne_salaire' => $epargneSalaire,
+                'epargne_objectifs' => $prelevementObjectifs,
                 'bonus_epargne' => $bonusEpargne,
                 'revenu' => $revenuTotal,
                 'depenses' => $totalDep,
@@ -502,11 +507,15 @@ class RapportsController extends Controller
         $totalDepensable = (int) Revenu::sumDepensable($revenus);
         $totalDepenses = (int) $depenses->sum('montant');
         $salaire = (int) ($budget?->salaire_fixe ?? 0);
-        $epargneSalaire = (int) round($salaire * (($user->epargne_salaire_pct ?? 0) / 100));
-        $solde = $salaire - $epargneSalaire + $totalDepensable - $totalDepenses;
+        $objectifsService = app(EpargneObjectifService::class);
+        $epargneSalaire = $budget
+            ? (int) round($objectifsService->epargneSalaire($user, $budget))
+            : (int) round($salaire * (($user->epargne_salaire_pct ?? 0) / 100));
+        $prelevementObjectifs = (int) round($objectifsService->prelevementPourPeriode($user, $mois, $annee));
+        $solde = $salaire - $epargneSalaire - $prelevementObjectifs + $totalDepensable - $totalDepenses;
         $epargne = $budget?->epargne;
 
-        $revenuTotal = $salaire - $epargneSalaire + $totalDepensable;
+        $revenuTotal = $salaire - $epargneSalaire - $prelevementObjectifs + $totalDepensable;
         $sante = match (true) {
             $revenuTotal == 0 => 'neutre',
             $totalDepenses == 0 => 'sain',

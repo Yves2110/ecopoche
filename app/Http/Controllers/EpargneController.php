@@ -8,9 +8,9 @@ use App\Models\Epargne;
 use App\Models\ObjectifEpargne;
 use App\Models\Revenu;
 use App\Services\BudgetPeriodService;
+use App\Services\EpargneObjectifService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class EpargneController extends Controller
 {
@@ -24,47 +24,14 @@ class EpargneController extends Controller
         );
     }
 
-    /**
-     * Recalcule montant_actuel de chaque objectif non atteint en cumulant
-     * l'épargne naturelle (épargne salaire + réserve bonus) de chaque mois
-     * couvert par la période de l'objectif.
-     */
-    private function recalculerObjectifs(): void
+    private function objectifsService(): EpargneObjectifService
     {
-        $user = Auth::user();
-        $pctSalaire = (float) ($user->epargne_salaire_pct ?? 0) / 100;
+        return app(EpargneObjectifService::class);
+    }
 
-        $objectifs = ObjectifEpargne::where('user_id', $user->id)
-            ->where('atteint', false)
-            ->get();
-
-        foreach ($objectifs as $objectif) {
-            $debut = $objectif->date_debut ?? now()->startOfYear();
-            $fin = $objectif->date_fin ?? now()->endOfMonth();
-
-            // Budgets couverts par la période de l'objectif
-            $budgets = Budget::where('user_id', $user->id)
-                ->where(DB::raw("STR_TO_DATE(CONCAT(annee,'-',LPAD(mois,2,'0'),'-01'), '%Y-%m-%d')"), '>=', $debut->startOfMonth()->format('Y-m-d'))
-                ->where(DB::raw("STR_TO_DATE(CONCAT(annee,'-',LPAD(mois,2,'0'),'-01'), '%Y-%m-%d')"), '<=', $fin->endOfMonth()->format('Y-m-d'))
-                ->with(['revenus.quotaLog'])
-                ->get();
-
-            $cumul = 0;
-            foreach ($budgets as $b) {
-                // Épargne sur salaire fixe
-                $cumul += $b->salaire_fixe * $pctSalaire;
-                // Réserve bonus encore bloquée
-                $cumul += Revenu::sumReserve($b->revenus);
-            }
-
-            $cumul = (int) round($cumul);
-            $verse = (float) ($objectif->montant_verse ?? 0);
-            $actuel = min($cumul + $verse, (float) $objectif->montant_cible);
-            $objectif->update([
-                'montant_actuel' => $actuel,
-                'atteint' => $actuel >= (float) $objectif->montant_cible,
-            ]);
-        }
+    private function recalculerObjectifs(): array
+    {
+        return $this->objectifsService()->recalculer(Auth::user());
     }
 
     public function index(Request $request)
@@ -81,12 +48,24 @@ class EpargneController extends Controller
         $epargne = $budget->epargne;
 
         $this->recalculerObjectifs();
+        $objectifsService = $this->objectifsService();
+        $objectifsSalairePct = $objectifsService->taux($user);
+        $salaireDepensable = $objectifsService->salaireDepensable($user, $budget);
+        $prelevementObjectifs = $objectifsService->prelevementPourPeriode($user, $mois, $annee);
+        $epargneSalaire = $objectifsService->epargneSalaire($user, $budget);
+        $reserveBonus = (float) Revenu::sumReserve($budget->revenus()->with('quotaLog')->get());
 
         // Objectifs personnels (multi-mois)
         $objectifs = ObjectifEpargne::where('user_id', Auth::id())
             ->orderBy('atteint')
+            ->orderByRaw('date_fin IS NULL')
             ->orderBy('date_fin')
             ->get();
+
+        $partsObjectifs = [];
+        foreach ($objectifs as $objectif) {
+            $partsObjectifs[$objectif->id] = $objectifsService->partPourObjectif($user, $objectif->id, $mois, $annee);
+        }
 
         // Historique : 12 dernières périodes budgétaires
         $historique = [];
@@ -126,6 +105,9 @@ class EpargneController extends Controller
             'objectifs', 'historique',
             'totalObjectif', 'totalReel', 'totalDeficit', 'tauxRealisation',
             'periodeLabel', 'estPeriodeCourante', 'estPeriodePassee', 'estPeriodeFuture',
+            'objectifsSalairePct', 'salaireDepensable', 'prelevementObjectifs', 'epargneSalaire',
+            'reserveBonus',
+            'partsObjectifs',
         ));
     }
 
@@ -172,7 +154,14 @@ class EpargneController extends Controller
             'couleur' => ['nullable', 'string', 'max:20'],
             'icone' => ['nullable', 'string', 'max:50'],
             'note' => ['nullable', 'string', 'max:500'],
+            'objectifs_salaire_pct' => ['nullable', 'integer', 'min:0', 'max:'.EpargneObjectifService::MAX_PCT],
         ]);
+
+        if (array_key_exists('objectifs_salaire_pct', $data) && $data['objectifs_salaire_pct'] !== null) {
+            Auth::user()->update(['objectifs_salaire_pct' => $data['objectifs_salaire_pct']]);
+        }
+
+        unset($data['objectifs_salaire_pct']);
 
         ObjectifEpargne::create(array_merge($data, [
             'user_id' => Auth::id(),
@@ -208,6 +197,7 @@ class EpargneController extends Controller
     {
         $this->authorize('delete', $objectif);
         $objectif->delete();
+        $this->recalculerObjectifs();
 
         return back()->with('success', 'Objectif supprimé.');
     }

@@ -85,8 +85,10 @@ class AlerteService
         $totalDepensable = Revenu::sumDepensable($revenus);
         $totalDepenses = (float) $budget->depenses()->sum('montant');
         $salaire = (float) $budget->salaire_fixe;
-        $epargneSalaire = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
-        $budgetTotal = $salaire - $epargneSalaire + $totalDepensable;
+        $objectifsService = app(EpargneObjectifService::class);
+        $epargneSalaire = $objectifsService->epargneSalaire($user, $budget);
+        $prelevementObjectifs = $objectifsService->prelevementPourPeriode($user, (int) $budget->mois, (int) $budget->annee);
+        $budgetTotal = $salaire - $epargneSalaire - $prelevementObjectifs + $totalDepensable;
         $solde = $budgetTotal - $totalDepenses;
 
         if ($budgetTotal <= 0) {

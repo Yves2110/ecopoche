@@ -51,6 +51,12 @@
             {{ $epargnesSalairePct }}% épargné → {{ money((int)$epargneSalaire) }}/mois
         </p>
         @endif
+        @if(($prelevementObjectifs ?? 0) > 0)
+        <p class="text-[10px] text-[#002452] font-semibold mt-1 flex items-center gap-1">
+            <span class="material-symbols-outlined text-xs">flag</span>
+            {{ $objectifsSalairePct }}% objectifs → {{ money((int)$prelevementObjectifs) }}/mois
+        </p>
+        @endif
     </div>
 
     {{-- Salaire disponible (après épargne programmée) --}}
@@ -59,6 +65,9 @@
             <span class="material-symbols-outlined text-[#006c49] text-lg">payments</span>
             @if($epargnesSalairePct > 0)
             <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">-{{ $epargnesSalairePct }}% épargne</span>
+            @endif
+            @if(($prelevementObjectifs ?? 0) > 0)
+            <span class="text-[10px] bg-[#dbeafe] text-[#1e3a8a] font-bold px-2 py-0.5 rounded-full">-{{ $objectifsSalairePct }}% objectifs</span>
             @endif
         </div>
         <p class="kpi-label text-[#006c49]">Salaire dépensable</p>
@@ -76,15 +85,19 @@
     </div>
 
     {{-- Total épargne : salaire + bonus réserve --}}
-    <div class="kpi-card {{ ($epargneSalaire + $totalReserve) > 0 ? 'border-[#006c49]/40 bg-[#006c49]/5' : '' }}">
+    <div class="kpi-card {{ ($epargneSalaire + ($prelevementObjectifs ?? 0) + $totalReserve) > 0 ? 'border-[#006c49]/40 bg-[#006c49]/5' : '' }}">
         <div class="flex justify-between items-start mb-3">
             <span class="material-symbols-outlined text-[#006c49] text-lg">savings</span>
             <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">Total réserve</span>
         </div>
         <p class="kpi-label text-[#006c49]">Épargne totale du mois</p>
-        <p class="kpi-value text-[#006c49]">{{ money((int)($epargneSalaire + $totalReserve)) }}</p>
-        @if($epargneSalaire > 0 && $totalReserve > 0)
-        <p class="text-[10px] text-[#6B7280] mt-1">Salaire {{ money((int)$epargneSalaire) }} + Bonus {{ number_format((int)$totalReserve) }}</p>
+        <p class="kpi-value text-[#006c49]">{{ money((int)($epargneSalaire + ($prelevementObjectifs ?? 0) + $totalReserve)) }}</p>
+        @if($epargneSalaire > 0 || ($prelevementObjectifs ?? 0) > 0 || $totalReserve > 0)
+        <p class="text-[10px] text-[#6B7280] mt-1">
+            Salaire {{ money((int)$epargneSalaire) }}
+            @if(($prelevementObjectifs ?? 0) > 0) + Objectifs {{ money((int)$prelevementObjectifs) }} @endif
+            @if($totalReserve > 0) + Bonus {{ number_format((int)$totalReserve) }} @endif
+        </p>
         @endif
     </div>
 </div>
@@ -149,6 +162,9 @@
                 <div class="text-right flex-shrink-0">
                     <p class="font-headline font-bold text-[#006c49] text-base">{{ number_format((int)$epargneSalaire) }}</p>
                     <p class="text-[10px] text-[#6B7280]">Disponible : {{ money((int)$salaireDisponible) }}</p>
+                    @if(($prelevementObjectifs ?? 0) > 0)
+                    <p class="text-[10px] text-[#002452] mt-0.5">Objectifs : − {{ money((int)$prelevementObjectifs) }}</p>
+                    @endif
                 </div>
             </div>
             @elseif($epargnesSalairePct === 0)

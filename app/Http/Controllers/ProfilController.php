@@ -170,6 +170,7 @@ class ProfilController extends Controller
             'seuil_plafond_cat' => ['required', 'integer', 'min:10', 'max:100'],
             'objectif_epargne_pct' => ['required', 'integer', 'min:0', 'max:80'],
             'epargne_salaire_pct' => ['required', 'integer', 'min:0', 'max:50'],
+            'objectifs_salaire_pct' => ['required', 'integer', 'min:0', 'max:20'],
             'jour_bilan_email' => ['required', 'integer', 'min:1', 'max:28'],
             'jour_debut_mois' => ['nullable', 'integer', 'min:1', 'max:28'],
             'mode_discret' => ['nullable', 'boolean'],
@@ -191,6 +192,7 @@ class ProfilController extends Controller
             'seuil_plafond_cat' => $data['seuil_plafond_cat'],
             'objectif_epargne_pct' => $data['objectif_epargne_pct'],
             'epargne_salaire_pct' => $data['epargne_salaire_pct'],
+            'objectifs_salaire_pct' => $data['objectifs_salaire_pct'],
             'jour_bilan_email' => $data['jour_bilan_email'],
             'jour_debut_mois' => ! empty($data['jour_debut_mois'])
                 ? max(1, min(28, (int) $data['jour_debut_mois']))
@@ -220,7 +222,8 @@ class ProfilController extends Controller
             'application' => 'EcoPoche',
             'utilisateur' => $user->only([
                 'id', 'name', 'prenom', 'nom', 'email', 'role', 'devise',
-                'quota_taux', 'created_at', 'updated_at',
+                'quota_taux', 'epargne_salaire_pct', 'objectifs_salaire_pct',
+                'objectif_epargne_pct', 'created_at', 'updated_at',
             ]),
             'categories' => $user->categories()->get()->makeHidden([]),
             'budgets' => Budget::where('user_id', $user->id)

@@ -10,6 +10,7 @@ use App\Models\Revenu;
 use App\Models\User;
 use App\Services\AlerteService;
 use App\Services\BudgetPeriodService;
+use App\Services\EpargneObjectifService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,23 +45,30 @@ class DashboardController extends Controller
         $totalReserve = Revenu::sumReserve($revenus);
         $totalDepenses = (float) $budget->depenses()->sum('montant');
 
-        // Épargne du mois = part salaire fixe + solde réserve bonus
-        $epargneSalaire = (float) ($budget->salaire_fixe * ($user->epargne_salaire_pct ?? 0) / 100);
+        $objectifsService = app(EpargneObjectifService::class);
+        $objectifsService->recalculer($user);
 
-        // Solde disponible = salaire fixe - épargne programmée + bonus dépensable - dépenses
-        $soldeDisponible = (float) $budget->salaire_fixe - $epargneSalaire + $totalDepensable - $totalDepenses;
-        $epargneNaturelle = round($epargneSalaire + $totalReserve); // réserve bonus (70%) + part salaire
+        [$debutPeriode, $finPeriode] = BudgetPeriodService::bornes($user, $mois, $annee);
 
-        // Objectif actif : le premier non atteint couvrant le mois courant
-        $dateMois = Carbon::createFromDate($annee, $mois, 1);
+        // Épargne du mois = part salaire fixe + prélèvement objectifs + réserve bonus
+        $epargneSalaire = $objectifsService->epargneSalaire($user, $budget);
+        $prelevementObjectifs = $objectifsService->prelevementPourPeriode($user, $mois, $annee);
+        $objectifsSalairePct = $objectifsService->taux($user);
+
+        // Solde disponible = salaire fixe - épargne - objectifs + bonus dépensable - dépenses
+        $soldeDisponible = (float) $budget->salaire_fixe - $epargneSalaire - $prelevementObjectifs + $totalDepensable - $totalDepenses;
+        $epargneNaturelle = round($epargneSalaire + $prelevementObjectifs + $totalReserve);
+
+        // Objectif actif : le premier non atteint couvrant la période, échéance la plus proche
         $objectifActif = ObjectifEpargne::where('user_id', $user->id)
             ->where('atteint', false)
-            ->where('date_debut', '<=', $dateMois->copy()->endOfMonth())
-            ->where(fn ($q) => $q->whereNull('date_fin')->orWhere('date_fin', '>=', $dateMois->copy()->startOfMonth()))
+            ->where('date_debut', '<=', $finPeriode)
+            ->where(fn ($q) => $q->whereNull('date_fin')->orWhere('date_fin', '>=', $debutPeriode))
+            ->orderByRaw('date_fin IS NULL')
             ->orderBy('date_fin')
             ->first();
 
-        $revenuTotal = (float) $budget->salaire_fixe - $epargneSalaire + $totalDepensable;
+        $revenuTotal = (float) $budget->salaire_fixe - $epargneSalaire - $prelevementObjectifs + $totalDepensable;
         $ratioConso = $revenuTotal > 0 ? $totalDepenses / $revenuTotal : 0;
         $sante = match (true) {
             $revenuTotal == 0 => 'neutre',
@@ -70,8 +78,6 @@ class DashboardController extends Controller
             $ratioConso >= 0.7 => 'attention',
             default => 'sain',
         };
-
-        [$debutPeriode, $finPeriode] = BudgetPeriodService::bornes($user, $mois, $annee);
 
         // Flux journalier sur les 14 derniers jours de la période
         $debut14 = $estPeriodeCourante
@@ -193,6 +199,7 @@ class DashboardController extends Controller
             'budget', 'revenus', 'user',
             'totalDepensable', 'totalReserve', 'totalDepenses', 'soldeDisponible',
             'epargneSalaire', 'epargneNaturelle', 'objectifActif', 'epargne_salaire_pct',
+            'prelevementObjectifs', 'objectifsSalairePct',
             'revenuTotal', 'sante', 'joursLabels', 'joursData',
             'parCategorie', 'dernieresDepenses', 'alertes',
             'dettesStats',

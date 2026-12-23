@@ -9,6 +9,7 @@ use App\Models\QuotaLog;
 use App\Models\Revenu;
 use App\Services\AlerteService;
 use App\Services\BudgetPeriodService;
+use App\Services\EpargneObjectifService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,10 +50,13 @@ class RevenusController extends Controller
         $estPeriodeFuture = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
         $periodeCourante = BudgetPeriodService::resolvePeriode($user);
 
-        // Épargne programmée sur salaire fixe
+        // Épargne programmée sur salaire fixe + prélèvement objectifs
         $epargnesSalairePct = (int) ($user->epargne_salaire_pct ?? 0);
-        $epargneSalaire = (float) round($budget->salaire_fixe * $epargnesSalairePct / 100, 2);
-        $salaireDisponible = (float) $budget->salaire_fixe - $epargneSalaire;
+        $objectifsService = app(EpargneObjectifService::class);
+        $epargneSalaire = $objectifsService->epargneSalaire($user, $budget);
+        $objectifsSalairePct = $objectifsService->taux($user);
+        $prelevementObjectifs = $objectifsService->prelevementPourPeriode($user, $mois, $annee);
+        $salaireDisponible = (float) $budget->salaire_fixe - $epargneSalaire - $prelevementObjectifs;
 
         $prec = BudgetPeriodService::periodePrecedente($mois, $annee);
         $budgetPrecedent = Budget::where('user_id', Auth::id())
@@ -71,6 +75,7 @@ class RevenusController extends Controller
             'budget', 'revenus', 'mois', 'annee',
             'totalDepensable', 'totalReserve', 'soldeReserve', 'variationSalaire',
             'epargnesSalairePct', 'epargneSalaire', 'salaireDisponible',
+            'objectifsSalairePct', 'prelevementObjectifs',
             'periodeLabel', 'estPeriodeCourante', 'estPeriodePassee', 'estPeriodeFuture',
             'periodeCourante', 'debutPeriode', 'finPeriode',
         ));

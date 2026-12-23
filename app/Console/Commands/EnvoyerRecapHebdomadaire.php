@@ -7,6 +7,7 @@ use App\Models\Budget;
 use App\Models\Revenu;
 use App\Models\User;
 use App\Services\BudgetPeriodService;
+use App\Services\EpargneObjectifService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 
@@ -40,8 +41,10 @@ class EnvoyerRecapHebdomadaire extends Command
             $revenus = $budget->revenus()->with('quotaLog')->get();
             $totalDepensable = Revenu::sumDepensable($revenus);
             $salaire = (float) $budget->salaire_fixe;
-            $epargneSalaire = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
-            $budgetTotal = $salaire - $epargneSalaire + $totalDepensable;
+            $objectifsService = app(EpargneObjectifService::class);
+            $epargneSalaire = $objectifsService->epargneSalaire($user, $budget);
+            $prelevementObjectifs = $objectifsService->prelevementPourPeriode($user, (int) $budget->mois, (int) $budget->annee);
+            $budgetTotal = $salaire - $epargneSalaire - $prelevementObjectifs + $totalDepensable;
             $totalDepenses = (float) $budget->depenses()->sum('montant');
             $solde = $budgetTotal - $totalDepenses;
             $ratio = $budgetTotal > 0 ? $totalDepenses / $budgetTotal : 0;

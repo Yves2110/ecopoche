@@ -19,6 +19,7 @@ class User extends Authenticatable
         'role', 'is_active', 'created_by', 'devise', 'quota_taux', 'notifs_email',
         'seuil_attention', 'seuil_critique', 'seuil_plafond_cat',
         'objectif_epargne_pct', 'jour_bilan_email', 'jour_debut_mois', 'mode_discret', 'epargne_salaire_pct',
+        'objectifs_salaire_pct',
         'onboarding_done',
         'must_change_password',
     ];
@@ -44,6 +45,7 @@ class User extends Authenticatable
             'jour_debut_mois' => 'integer',
             'mode_discret' => 'boolean',
             'epargne_salaire_pct' => 'integer',
+            'objectifs_salaire_pct' => 'integer',
             'onboarding_done' => 'boolean',
             'must_change_password' => 'boolean',
         ];

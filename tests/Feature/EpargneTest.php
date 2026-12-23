@@ -153,4 +153,195 @@ class EpargneTest extends TestCase
             ->delete(route('epargne.objectifs.destroy', $objectif))
             ->assertStatus(403);
     }
+
+    public function test_objectif_rate_10_percent_reduces_spendable_balance(): void
+    {
+        $this->user->update([
+            'epargne_salaire_pct' => 10,
+            'objectifs_salaire_pct' => 10,
+        ]);
+        $this->budget->update(['salaire_fixe' => 400000]);
+
+        $this->post(route('epargne.objectifs.store'), [
+            'nom' => 'Voyage',
+            'montant_cible' => 500000,
+            'date_debut' => now()->format('Y-m-d'),
+            'objectifs_salaire_pct' => 10,
+        ])->assertRedirect();
+
+        $dashboard = $this->get(route('dashboard'))->assertOk();
+        $this->assertEquals(40000, $dashboard->viewData('epargneSalaire'));
+        $this->assertEquals(36000, $dashboard->viewData('prelevementObjectifs'));
+        $this->assertEquals(324000, $dashboard->viewData('soldeDisponible'));
+
+        $objectif = ObjectifEpargne::where('user_id', $this->user->id)->first();
+        $this->assertEquals(76000, (float) $objectif->montant_actuel);
+    }
+
+    public function test_objectif_rate_above_20_is_rejected(): void
+    {
+        $this->post(route('epargne.objectifs.store'), [
+            'nom' => 'Voyage',
+            'montant_cible' => 500000,
+            'date_debut' => now()->format('Y-m-d'),
+            'objectifs_salaire_pct' => 25,
+        ])->assertSessionHasErrors('objectifs_salaire_pct');
+    }
+
+    public function test_nearest_deadline_is_funded_first_then_overflow(): void
+    {
+        $this->user->update([
+            'epargne_salaire_pct' => 0,
+            'objectifs_salaire_pct' => 10,
+        ]);
+        $this->budget->update(['salaire_fixe' => 400000]);
+
+        $proche = ObjectifEpargne::factory()->create([
+            'user_id' => $this->user->id,
+            'nom' => 'Proche',
+            'montant_cible' => 10000,
+            'montant_actuel' => 0,
+            'montant_verse' => 0,
+            'date_debut' => now()->startOfMonth()->format('Y-m-d'),
+            'date_fin' => now()->addDays(10)->format('Y-m-d'),
+            'atteint' => false,
+        ]);
+        $suivant = ObjectifEpargne::factory()->create([
+            'user_id' => $this->user->id,
+            'nom' => 'Suivant',
+            'montant_cible' => 200000,
+            'montant_actuel' => 0,
+            'montant_verse' => 0,
+            'date_debut' => now()->startOfMonth()->format('Y-m-d'),
+            'date_fin' => now()->addMonths(3)->format('Y-m-d'),
+            'atteint' => false,
+        ]);
+        $sansEcheance = ObjectifEpargne::factory()->create([
+            'user_id' => $this->user->id,
+            'nom' => 'Sans échéance',
+            'montant_cible' => 200000,
+            'montant_actuel' => 0,
+            'montant_verse' => 0,
+            'date_debut' => now()->startOfMonth()->format('Y-m-d'),
+            'date_fin' => null,
+            'atteint' => false,
+        ]);
+
+        $this->get(route('epargne.index'))->assertOk();
+
+        $this->assertEquals(10000, (float) $proche->fresh()->montant_actuel);
+        $this->assertEquals(30000, (float) $suivant->fresh()->montant_actuel);
+        $this->assertEquals(0, (float) $sansEcheance->fresh()->montant_actuel);
+        $this->assertTrue((bool) $proche->fresh()->atteint);
+    }
+
+    public function test_no_active_goal_means_no_objectif_deduction(): void
+    {
+        $this->user->update([
+            'epargne_salaire_pct' => 10,
+            'objectifs_salaire_pct' => 10,
+        ]);
+        $this->budget->update(['salaire_fixe' => 400000]);
+
+        $dashboard = $this->get(route('dashboard'))->assertOk();
+        $this->assertEquals(0, $dashboard->viewData('prelevementObjectifs'));
+        $this->assertEquals(360000, $dashboard->viewData('soldeDisponible'));
+    }
+
+    public function test_manual_deposit_still_increments_montant_verse_with_allocation(): void
+    {
+        $this->user->update([
+            'epargne_salaire_pct' => 0,
+            'objectifs_salaire_pct' => 10,
+        ]);
+        $this->budget->update(['salaire_fixe' => 400000]);
+
+        $objectif = ObjectifEpargne::factory()->create([
+            'user_id' => $this->user->id,
+            'montant_cible' => 200000,
+            'montant_actuel' => 0,
+            'montant_verse' => 0,
+            'date_debut' => now()->startOfMonth()->format('Y-m-d'),
+            'atteint' => false,
+        ]);
+
+        $this->post(route('epargne.objectifs.verser', $objectif), ['montant' => 50000])
+            ->assertRedirect();
+
+        $objectif->refresh();
+        $this->assertEquals(50000, (float) $objectif->montant_verse);
+        $this->assertEquals(90000, (float) $objectif->montant_actuel);
+    }
+
+    public function test_monthly_salary_savings_remain_deducted_separately(): void
+    {
+        $this->user->update([
+            'epargne_salaire_pct' => 10,
+            'objectifs_salaire_pct' => 10,
+        ]);
+        $this->budget->update(['salaire_fixe' => 400000]);
+
+        $this->post(route('epargne.objectifs.store'), [
+            'nom' => 'Urgences',
+            'montant_cible' => 800000,
+            'date_debut' => now()->format('Y-m-d'),
+            'objectifs_salaire_pct' => 10,
+        ])->assertRedirect();
+
+        $revenus = $this->get(route('revenus.index'))->assertOk();
+        $this->assertEquals(40000, $revenus->viewData('epargneSalaire'));
+        $this->assertEquals(36000, $revenus->viewData('prelevementObjectifs'));
+        $this->assertEquals(324000, $revenus->viewData('salaireDisponible'));
+    }
+
+    public function test_configured_monthly_savings_automatically_fill_goals(): void
+    {
+        $this->user->update([
+            'epargne_salaire_pct' => 10,
+            'objectifs_salaire_pct' => 0,
+        ]);
+        $this->budget->update(['salaire_fixe' => 400000]);
+
+        $this->post(route('epargne.objectifs.store'), [
+            'nom' => 'Urgences',
+            'montant_cible' => 500000,
+            'date_debut' => now()->format('Y-m-d'),
+            'objectifs_salaire_pct' => 0,
+        ])->assertRedirect();
+
+        $objectif = ObjectifEpargne::where('user_id', $this->user->id)->first();
+        $this->assertEquals(40000, (float) $objectif->montant_actuel);
+
+        $dashboard = $this->get(route('dashboard'))->assertOk();
+        $this->assertEquals(0, $dashboard->viewData('prelevementObjectifs'));
+        $this->assertEquals(360000, $dashboard->viewData('soldeDisponible'));
+    }
+
+    public function test_bonus_reserve_automatically_fills_goals(): void
+    {
+        $this->user->update([
+            'quota_taux' => 30,
+            'epargne_salaire_pct' => 0,
+            'objectifs_salaire_pct' => 0,
+        ]);
+
+        $this->post(route('revenus.store'), [
+            'mois' => now()->month,
+            'annee' => now()->year,
+            'type' => 'bonus',
+            'montant_brut' => 100000,
+            'description' => 'Prime',
+            'date' => now()->format('Y-m-d'),
+        ])->assertRedirect();
+
+        $this->post(route('epargne.objectifs.store'), [
+            'nom' => 'Projet',
+            'montant_cible' => 500000,
+            'date_debut' => now()->format('Y-m-d'),
+            'objectifs_salaire_pct' => 0,
+        ])->assertRedirect();
+
+        $objectif = ObjectifEpargne::where('user_id', $this->user->id)->first();
+        $this->assertEquals(70000, (float) $objectif->montant_actuel);
+    }
 }

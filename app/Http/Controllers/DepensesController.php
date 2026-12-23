@@ -11,6 +11,7 @@ use App\Models\Revenu;
 use App\Services\AlerteService;
 use App\Services\BudgetPeriodService;
 use App\Services\DepenseCsvImportService;
+use App\Services\EpargneObjectifService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -144,10 +145,12 @@ class DepensesController extends Controller
         $revenus = $budget->revenus()->with('quotaLog')->get();
         $totalDepensable = Revenu::sumDepensable($revenus);
 
-        $epargneSalaire = (float) ($budget->salaire_fixe * ($user->epargne_salaire_pct ?? 0) / 100);
+        $objectifsService = app(EpargneObjectifService::class);
+        $epargneSalaire = $objectifsService->epargneSalaire($user, $budget);
+        $prelevementObjectifs = $objectifsService->prelevementPourPeriode($user, $mois, $annee);
 
-        // Solde restant = salaire fixe - épargne + bonus dépensable - dépenses
-        $soldeRestant = (float) $budget->salaire_fixe - $epargneSalaire + $totalDepensable - $totalMois;
+        // Solde restant = salaire fixe - épargne - objectifs + bonus dépensable - dépenses
+        $soldeRestant = (float) $budget->salaire_fixe - $epargneSalaire - $prelevementObjectifs + $totalDepensable - $totalMois;
 
         return view('depenses.index', compact(
             'budget', 'depenses', 'categories', 'mois', 'annee',

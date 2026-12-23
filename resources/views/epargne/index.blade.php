@@ -76,8 +76,13 @@
                 </div>
                 @endif
 
+                @php
+                    $salaireDepForm = (float) ($salaireDepensable ?? 0);
+                    $tauxObjForm = (int) ($objectifsSalairePct ?? 10);
+                    $epargneAutoForm = (int) (($epargneSalaire ?? 0) + ($reserveBonus ?? 0));
+                @endphp
                 <form method="POST" action="{{ route('epargne.objectifs.store') }}" class="space-y-3"
-                      x-data="{ cible: 0, actuel: 0 }">
+                      x-data="{ cible: 0, actuel: 0, tauxObj: {{ $tauxObjForm }}, salaireDep: {{ (int) $salaireDepForm }}, autoEp: {{ $epargneAutoForm }} }">
                     @csrf
 
                     <div>
@@ -97,6 +102,31 @@
                                    class="flex-1 pr-3 py-2.5 text-sm bg-transparent outline-none" placeholder="0" required />
                         </div>
                         @error('montant_cible')<p class="text-[#EF4444] text-xs mt-1">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Taux alloué aux objectifs</label>
+                            <span class="text-sm font-headline font-bold text-[#002452]" x-text="tauxObj + '%'"></span>
+                        </div>
+                        <input type="range" name="objectifs_salaire_pct" min="0" max="20" step="1" x-model="tauxObj"
+                               class="w-full h-2 bg-[#E5E7EB] rounded-full appearance-none cursor-pointer accent-[#002452]" />
+                        <div class="flex justify-between text-[10px] text-[#9CA3AF] mt-0.5">
+                            <span>0%</span><span>10%</span><span>20% max</span>
+                        </div>
+                        <p class="text-[11px] text-[#6B7280] mt-2">
+                            L’épargne mensuelle et la réserve bonus alimentent automatiquement les objectifs lorsqu’elles sont configurées.
+                            Ce taux est prélevé en plus sur le salaire dépensable
+                            (<span x-text="window.ecopocheMoney(salaireDep)"></span>).
+                        </p>
+                        <p class="text-xs font-semibold text-[#002452] mt-1">
+                            Ce mois :
+                            <span x-text="window.ecopocheMoney(autoEp + Math.round(salaireDep * tauxObj / 100))"></span>
+                        </p>
+                        <p class="text-[10px] text-[#6B7280] mt-0.5" x-show="autoEp > 0">
+                            Dont <span x-text="window.ecopocheMoney(autoEp)"></span> d’épargne mensuelle et de réserve bonus.
+                        </p>
+                        @error('objectifs_salaire_pct')<p class="text-[#EF4444] text-xs mt-1">{{ $message }}</p>@enderror
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
@@ -211,6 +241,18 @@
                     <span class="material-symbols-outlined text-sm text-[#F59E0B]">lightbulb</span>
                     Pour atteindre l'objectif à temps : épargner environ
                     <strong class="text-[#002452]">{{ money($mensuelSugg) }}/mois</strong>
+                </p>
+                @endif
+
+                @php $partMois = (int) ($partsObjectifs[$obj->id] ?? 0); @endphp
+                @if(!$obj->atteint)
+                <p class="text-[11px] text-[#6B7280] mb-3">
+                    Part reçue cette période : <strong class="text-[#002452]">{{ money($partMois) }}</strong>
+                    @if($partMois > 0)
+                        · le surplus passe à l’objectif suivant.
+                    @else
+                        · cet objectif est servi après ceux dont l’échéance est plus proche.
+                    @endif
                 </p>
                 @endif
 
