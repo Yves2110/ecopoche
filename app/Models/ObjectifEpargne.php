@@ -13,16 +13,17 @@ class ObjectifEpargne extends Model
     protected $table = 'objectifs_epargne';
 
     protected $fillable = [
-        'user_id', 'nom', 'montant_cible', 'montant_actuel',
+        'user_id', 'nom', 'montant_cible', 'montant_actuel', 'montant_verse',
         'date_debut', 'date_fin', 'couleur', 'icone', 'note', 'atteint',
     ];
 
     protected $casts = [
-        'date_debut'     => 'date',
-        'date_fin'       => 'date',
-        'montant_cible'  => 'decimal:2',
+        'date_debut' => 'date',
+        'date_fin' => 'date',
+        'montant_cible' => 'decimal:2',
         'montant_actuel' => 'decimal:2',
-        'atteint'        => 'boolean',
+        'montant_verse' => 'decimal:2',
+        'atteint' => 'boolean',
     ];
 
     public function user(): BelongsTo
@@ -32,7 +33,10 @@ class ObjectifEpargne extends Model
 
     public function getPourcentageAttribute(): int
     {
-        if ($this->montant_cible <= 0) return 0;
+        if ($this->montant_cible <= 0) {
+            return 0;
+        }
+
         return (int) min(100, round($this->montant_actuel / $this->montant_cible * 100));
     }
 
@@ -43,7 +47,10 @@ class ObjectifEpargne extends Model
 
     public function getMoisRestantsAttribute(): ?int
     {
-        if (!$this->date_fin) return null;
-        return (int) max(0, now()->startOfMonth()->diffInMonths($this->date_fin->startOfMonth()));
+        if (! $this->date_fin) {
+            return null;
+        }
+
+        return (int) max(0, now()->startOfMonth()->diffInMonths($this->date_fin->copy()->startOfMonth()));
     }
 }

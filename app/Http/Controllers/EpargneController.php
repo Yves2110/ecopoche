@@ -8,7 +8,6 @@ use App\Models\Epargne;
 use App\Models\ObjectifEpargne;
 use App\Models\Revenu;
 use App\Services\BudgetPeriodService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 class EpargneController extends Controller
 {
     use ResolvesBudgetPeriod;
+
     private function getBudgetOuCreer(int $mois, int $annee): Budget
     {
         return Budget::firstOrCreate(
@@ -40,26 +40,29 @@ class EpargneController extends Controller
 
         foreach ($objectifs as $objectif) {
             $debut = $objectif->date_debut ?? now()->startOfYear();
-            $fin   = $objectif->date_fin   ?? now()->endOfMonth();
+            $fin = $objectif->date_fin ?? now()->endOfMonth();
 
             // Budgets couverts par la période de l'objectif
             $budgets = Budget::where('user_id', $user->id)
                 ->where(DB::raw("STR_TO_DATE(CONCAT(annee,'-',LPAD(mois,2,'0'),'-01'), '%Y-%m-%d')"), '>=', $debut->startOfMonth()->format('Y-m-d'))
                 ->where(DB::raw("STR_TO_DATE(CONCAT(annee,'-',LPAD(mois,2,'0'),'-01'), '%Y-%m-%d')"), '<=', $fin->endOfMonth()->format('Y-m-d'))
-                ->with('revenus')
+                ->with(['revenus.quotaLog'])
                 ->get();
 
             $cumul = 0;
             foreach ($budgets as $b) {
                 // Épargne sur salaire fixe
                 $cumul += $b->salaire_fixe * $pctSalaire;
-                // Réserve bonus (70% des revenus variables)
-                $cumul += \App\Models\Revenu::sumReserve($b->revenus);
+                // Réserve bonus encore bloquée
+                $cumul += Revenu::sumReserve($b->revenus);
             }
 
             $cumul = (int) round($cumul);
+            $verse = (float) ($objectif->montant_verse ?? 0);
+            $actuel = min($cumul + $verse, (float) $objectif->montant_cible);
             $objectif->update([
-                'montant_actuel' => min($cumul, (float) $objectif->montant_cible),
+                'montant_actuel' => $actuel,
+                'atteint' => $actuel >= (float) $objectif->montant_cible,
             ]);
         }
     }
@@ -69,12 +72,12 @@ class EpargneController extends Controller
         $user = Auth::user();
         ['mois' => $mois, 'annee' => $annee] = $this->resolveMoisAnnee($request, $user, allowFuture: true);
 
-        $periodeLabel       = BudgetPeriodService::label($user, $mois, $annee);
+        $periodeLabel = BudgetPeriodService::label($user, $mois, $annee);
         $estPeriodeCourante = BudgetPeriodService::estPeriodeCourante($user, $mois, $annee);
-        $estPeriodePassee   = BudgetPeriodService::estPeriodePassee($user, $mois, $annee);
-        $estPeriodeFuture   = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
+        $estPeriodePassee = BudgetPeriodService::estPeriodePassee($user, $mois, $annee);
+        $estPeriodeFuture = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
 
-        $budget  = $this->getBudgetOuCreer($mois, $annee);
+        $budget = $this->getBudgetOuCreer($mois, $annee);
         $epargne = $budget->epargne;
 
         $this->recalculerObjectifs();
@@ -97,23 +100,23 @@ class EpargneController extends Controller
                 ->first();
 
             $historique[] = [
-                'label'    => BudgetPeriodService::label($user, $pm, $pa),
+                'label' => BudgetPeriodService::label($user, $pm, $pa),
                 'objectif' => (int) ($b?->epargne?->objectif ?? 0),
-                'reel'     => (int) ($b?->epargne?->reel ?? 0),
-                'deficit'  => $b?->epargne ? (int) max(0, $b->epargne->objectif - $b->epargne->reel) : 0,
-                'mois'     => $pm,
-                'annee'    => $pa,
-                'actif'    => $pm === $mois && $pa === $annee,
+                'reel' => (int) ($b?->epargne?->reel ?? 0),
+                'deficit' => $b?->epargne ? (int) max(0, $b->epargne->objectif - $b->epargne->reel) : 0,
+                'mois' => $pm,
+                'annee' => $pa,
+                'actif' => $pm === $mois && $pa === $annee,
             ];
             $prec = BudgetPeriodService::periodePrecedente($pm, $pa);
-            $pm   = $prec['mois'];
-            $pa   = $prec['annee'];
+            $pm = $prec['mois'];
+            $pa = $prec['annee'];
         }
         $historique = array_reverse($historique);
 
-        $totalObjectif   = collect($historique)->sum('objectif');
-        $totalReel       = collect($historique)->sum('reel');
-        $totalDeficit    = collect($historique)->sum('deficit');
+        $totalObjectif = collect($historique)->sum('objectif');
+        $totalReel = collect($historique)->sum('reel');
+        $totalDeficit = collect($historique)->sum('deficit');
         $tauxRealisation = $totalObjectif > 0
             ? round($totalReel / $totalObjectif * 100)
             : 0;
@@ -137,8 +140,8 @@ class EpargneController extends Controller
 
         $data = $request->validate([
             'objectif' => ['required', 'integer', 'min:0'],
-            'reel'     => ['required', 'integer', 'min:0'],
-            'analyse'  => ['nullable', 'string', 'max:500'],
+            'reel' => ['required', 'integer', 'min:0'],
+            'analyse' => ['nullable', 'string', 'max:500'],
         ]);
 
         $deficit = max(0, $data['objectif'] - $data['reel']);
@@ -146,13 +149,13 @@ class EpargneController extends Controller
         Epargne::updateOrCreate(
             ['budget_id' => $budget->id],
             ['objectif' => $data['objectif'], 'reel' => $data['reel'],
-             'deficit' => $deficit, 'analyse' => $data['analyse'] ?? null]
+                'deficit' => $deficit, 'analyse' => $data['analyse'] ?? null]
         );
         $budget->update(['epargne_objectif' => $data['objectif']]);
         $this->recalculerObjectifs();
 
         $msg = $deficit > 0
-            ? 'Suivi enregistré. Déficit : ' . number_format($deficit, 0, ',', "\u{00A0}") . ' FCFA.'
+            ? 'Suivi enregistré. Déficit : '.number_format($deficit, 0, ',', "\u{00A0}").' FCFA.'
             : "Objectif mensuel atteint \u{1F389}";
 
         return back()->with('success', $msg);
@@ -162,20 +165,21 @@ class EpargneController extends Controller
     public function storeObjectif(Request $request)
     {
         $data = $request->validate([
-            'nom'          => ['required', 'string', 'max:100'],
-            'montant_cible'=> ['required', 'integer', 'min:1'],
-            'date_debut'   => ['required', 'date'],
-            'date_fin'     => ['nullable', 'date', 'after:date_debut'],
-            'couleur'      => ['nullable', 'string', 'max:20'],
-            'icone'        => ['nullable', 'string', 'max:50'],
-            'note'         => ['nullable', 'string', 'max:500'],
+            'nom' => ['required', 'string', 'max:100'],
+            'montant_cible' => ['required', 'integer', 'min:1'],
+            'date_debut' => ['required', 'date'],
+            'date_fin' => ['nullable', 'date', 'after:date_debut'],
+            'couleur' => ['nullable', 'string', 'max:20'],
+            'icone' => ['nullable', 'string', 'max:50'],
+            'note' => ['nullable', 'string', 'max:500'],
         ]);
 
         ObjectifEpargne::create(array_merge($data, [
-            'user_id'        => Auth::id(),
+            'user_id' => Auth::id(),
             'montant_actuel' => 0,
-            'couleur'        => $data['couleur'] ?? '#006c49',
-            'icone'          => $data['icone'] ?? 'savings',
+            'montant_verse' => 0,
+            'couleur' => $data['couleur'] ?? '#006c49',
+            'icone' => $data['icone'] ?? 'savings',
         ]));
         $this->recalculerObjectifs();
 
@@ -185,20 +189,18 @@ class EpargneController extends Controller
     // Verser un montant vers un objectif
     public function verserObjectif(Request $request, ObjectifEpargne $objectif)
     {
-        if ($objectif->user_id !== Auth::id()) abort(403);
+        if ($objectif->user_id !== Auth::id()) {
+            abort(403);
+        }
 
         $data = $request->validate([
             'montant' => ['required', 'integer', 'min:1'],
         ]);
 
-        $nouveau = min(
-            (float) $objectif->montant_cible,
-            (float) $objectif->montant_actuel + $data['montant']
-        );
         $objectif->update([
-            'montant_actuel' => $nouveau,
-            'atteint' => $nouveau >= $objectif->montant_cible,
+            'montant_verse' => (float) $objectif->montant_verse + $data['montant'],
         ]);
+        $this->recalculerObjectifs();
 
         return back()->with('success', 'Versement enregistré.');
     }
@@ -206,8 +208,11 @@ class EpargneController extends Controller
     // Supprimer un objectif
     public function destroyObjectif(ObjectifEpargne $objectif)
     {
-        if ($objectif->user_id !== Auth::id()) abort(403);
+        if ($objectif->user_id !== Auth::id()) {
+            abort(403);
+        }
         $objectif->delete();
+
         return back()->with('success', 'Objectif supprimé.');
     }
 }

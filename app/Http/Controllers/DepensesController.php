@@ -3,16 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesBudgetPeriod;
+use App\Models\ActivityLog;
 use App\Models\Budget;
 use App\Models\Categorie;
 use App\Models\Depense;
 use App\Models\Revenu;
+use App\Services\AlerteService;
 use App\Services\BudgetPeriodService;
+use App\Services\DepenseCsvImportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use App\Models\ActivityLog;
-use App\Services\AlerteService;
-use App\Services\DepenseCsvImportService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
@@ -32,15 +32,15 @@ class DepensesController extends Controller
     {
         $user = Auth::user();
         ['mois' => $mois, 'annee' => $annee] = $this->resolveMoisAnnee($request, $user, allowFuture: true);
-        $vue   = $request->get('vue', 'mois');
+        $vue = $request->get('vue', 'mois');
 
         [$debutPeriode, $finPeriode] = BudgetPeriodService::bornes($user, $mois, $annee);
-        $periodeLabel       = BudgetPeriodService::label($user, $mois, $annee);
+        $periodeLabel = BudgetPeriodService::label($user, $mois, $annee);
         $estPeriodeCourante = BudgetPeriodService::estPeriodeCourante($user, $mois, $annee);
-        $estPeriodePassee   = BudgetPeriodService::estPeriodePassee($user, $mois, $annee);
-        $estPeriodeFuture   = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
+        $estPeriodePassee = BudgetPeriodService::estPeriodePassee($user, $mois, $annee);
+        $estPeriodeFuture = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
 
-        $budget     = $this->getBudgetOuCreer($mois, $annee);
+        $budget = $this->getBudgetOuCreer($mois, $annee);
         $categories = Categorie::where('user_id', Auth::id())
             ->where('is_active', true)
             ->orderBy('ordre')
@@ -64,7 +64,7 @@ class DepensesController extends Controller
         } elseif ($vue === 'semaine') {
             $defaultDebut = $estPeriodeCourante ? now()->startOfWeek() : $finPeriode->copy()->startOfWeek();
             $debut = Carbon::parse($request->get('semaine_debut', $defaultDebut->format('Y-m-d')));
-            $fin   = $debut->copy()->endOfWeek();
+            $fin = $debut->copy()->endOfWeek();
             if ($debut->lt($debutPeriode)) {
                 $debut = $debutPeriode->copy();
             }
@@ -106,11 +106,11 @@ class DepensesController extends Controller
         if ($imprevusExpenses->isNotEmpty()) {
             $imprevusKey = $imprevusCat?->id ?? 'imprevus';
             $grouped[$imprevusKey] = [
-                'total'     => (int) $imprevusExpenses->sum('montant'),
+                'total' => (int) $imprevusExpenses->sum('montant'),
                 'categorie' => $imprevusCat ?? (object) [
-                    'nom'             => 'Imprévus',
-                    'icone'           => 'warning',
-                    'couleur'         => '#EF4444',
+                    'nom' => 'Imprévus',
+                    'icone' => 'warning',
+                    'couleur' => '#EF4444',
                     'plafond_mensuel' => null,
                 ],
                 'count' => $imprevusExpenses->count(),
@@ -124,7 +124,7 @@ class DepensesController extends Controller
         $totalMois = (int) $depensesPeriode->sum('montant');
 
         // Revenus variables (bonus) avec quota
-        $revenus = $budget->revenus()->get();
+        $revenus = $budget->revenus()->with('quotaLog')->get();
         $totalDepensable = Revenu::sumDepensable($revenus);
 
         $epargneSalaire = (float) ($budget->salaire_fixe * ($user->epargne_salaire_pct ?? 0) / 100);
@@ -143,13 +143,13 @@ class DepensesController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'mois'        => ['required', 'integer', 'between:1,12'],
-            'annee'       => ['required', 'integer', 'min:2020'],
-            'categorie_id'=> ['required', 'exists:categories,id'],
-            'montant'     => ['required', 'integer', 'min:1'],
-            'date'        => ['required', 'date'],
-            'note'        => ['nullable', 'string', 'max:255'],
-            'imprevue'    => ['boolean'],
+            'mois' => ['required', 'integer', 'between:1,12'],
+            'annee' => ['required', 'integer', 'min:2020'],
+            'categorie_id' => ['required', 'exists:categories,id'],
+            'montant' => ['required', 'integer', 'min:1'],
+            'date' => ['required', 'date'],
+            'note' => ['nullable', 'string', 'max:255'],
+            'imprevue' => ['boolean'],
         ]);
 
         $categorie = Categorie::where('id', $data['categorie_id'])
@@ -173,15 +173,15 @@ class DepensesController extends Controller
 
         $budget->depenses()->create([
             'categorie_id' => $categorie->id,
-            'montant'      => $data['montant'],
-            'date'         => $data['date'],
-            'note'         => $data['note'] ?? null,
-            'imprevue'     => $request->boolean('imprevue'),
+            'montant' => $data['montant'],
+            'date' => $data['date'],
+            'note' => $data['note'] ?? null,
+            'imprevue' => $request->boolean('imprevue'),
         ]);
 
         AlerteService::analyserBudget(Auth::user(), $budget->fresh());
 
-        return back()->with('success', 'Dépense de ' . number_format($data['montant'], 0, ',', "\u{00A0}") . ' FCFA enregistrée.');
+        return back()->with('success', 'Dépense de '.number_format($data['montant'], 0, ',', "\u{00A0}").' FCFA enregistrée.');
     }
 
     public function update(Request $request, Depense $depense)
@@ -199,25 +199,25 @@ class DepensesController extends Controller
                 'required',
                 Rule::exists('categories', 'id')->where(fn ($q) => $q->where('user_id', Auth::id())),
             ],
-            'montant'  => ['required', 'integer', 'min:1'],
-            'date'     => ['required', 'date'],
-            'note'     => ['nullable', 'string', 'max:255'],
+            'montant' => ['required', 'integer', 'min:1'],
+            'date' => ['required', 'date'],
+            'note' => ['nullable', 'string', 'max:255'],
             'imprevue' => ['boolean'],
         ]);
 
         $dateDep = Carbon::parse($data['date']);
         if (! BudgetPeriodService::dateDansPeriode($user, $dateDep, $budget->mois, $budget->annee)) {
             return back()->withErrors([
-                'date' => 'La date doit rester dans la période ' . BudgetPeriodService::label($user, $budget->mois, $budget->annee) . '.',
+                'date' => 'La date doit rester dans la période '.BudgetPeriodService::label($user, $budget->mois, $budget->annee).'.',
             ]);
         }
 
         $depense->update([
             'categorie_id' => $data['categorie_id'],
-            'montant'      => $data['montant'],
-            'date'         => $data['date'],
-            'note'         => $data['note'] ?? null,
-            'imprevue'     => $request->boolean('imprevue'),
+            'montant' => $data['montant'],
+            'date' => $data['date'],
+            'note' => $data['note'] ?? null,
+            'imprevue' => $request->boolean('imprevue'),
         ]);
 
         AlerteService::analyserBudget($user, $depense->budget->fresh());
@@ -228,16 +228,30 @@ class DepensesController extends Controller
     public function destroy(Depense $depense)
     {
         $this->authorize('delete', $depense);
+
+        $user = Auth::user();
+        $budget = $depense->budget;
+
+        if ($depense->dette_id || $depense->remboursement_id) {
+            return back()->withErrors(['depense' => 'Cette dépense liée à une dette ne peut pas être supprimée ici.']);
+        }
+
+        if (BudgetPeriodService::estPeriodePassee($user, $budget->mois, $budget->annee)) {
+            return back()->withErrors(['date' => 'Cette période est clôturée.']);
+        }
+
         $depense->delete();
+        AlerteService::analyserBudget($user, $budget->fresh());
+
         return back()->with('success', 'Dépense supprimée.');
     }
 
     public function updateCategories(Request $request)
     {
         $data = $request->validate([
-            'categories'                => ['required', 'array'],
-            'categories.*.id'           => ['required', 'exists:categories,id'],
-            'categories.*.plafond'      => ['nullable', 'integer', 'min:0'],
+            'categories' => ['required', 'array'],
+            'categories.*.id' => ['required', 'exists:categories,id'],
+            'categories.*.plafond' => ['nullable', 'integer', 'min:0'],
         ]);
 
         foreach ($data['categories'] as $item) {
@@ -252,22 +266,22 @@ class DepensesController extends Controller
     public function storeCategorie(Request $request)
     {
         $data = $request->validate([
-            'nom'            => ['required', 'string', 'max:100'],
-            'icone'          => ['nullable', 'string', 'max:60'],
-            'couleur'        => ['nullable', 'string', 'max:20'],
-            'plafond_mensuel'=> ['nullable', 'integer', 'min:0'],
+            'nom' => ['required', 'string', 'max:100'],
+            'icone' => ['nullable', 'string', 'max:60'],
+            'couleur' => ['nullable', 'string', 'max:20'],
+            'plafond_mensuel' => ['nullable', 'integer', 'min:0'],
         ]);
 
         Categorie::create([
-            'user_id'        => Auth::id(),
-            'nom'            => $data['nom'],
-            'icone'          => $data['icone'] ?? 'category',
-            'couleur'        => $data['couleur'] ?? '#6B7280',
-            'type'           => 'depense',
-            'plafond_mensuel'=> $data['plafond_mensuel'] ?? null,
-            'is_default'     => false,
-            'is_active'      => true,
-            'ordre'          => Categorie::where('user_id', Auth::id())->max('ordre') + 1,
+            'user_id' => Auth::id(),
+            'nom' => $data['nom'],
+            'icone' => $data['icone'] ?? 'category',
+            'couleur' => $data['couleur'] ?? '#6B7280',
+            'type' => 'depense',
+            'plafond_mensuel' => $data['plafond_mensuel'] ?? null,
+            'is_default' => false,
+            'is_active' => true,
+            'ordre' => Categorie::where('user_id', Auth::id())->max('ordre') + 1,
         ]);
 
         return back()->with('success', 'Catégorie créée.');
@@ -276,8 +290,8 @@ class DepensesController extends Controller
     public function importCsv(Request $request, DepenseCsvImportService $importer)
     {
         $data = $request->validate([
-            'csv'   => ['required', 'file', 'mimes:csv,txt', 'max:512'],
-            'mois'  => ['required', 'integer', 'between:1,12'],
+            'csv' => ['required', 'file', 'mimes:csv,txt', 'max:512'],
+            'mois' => ['required', 'integer', 'between:1,12'],
             'annee' => ['required', 'integer', 'min:2020'],
         ]);
 
@@ -289,11 +303,11 @@ class DepensesController extends Controller
         $result = $importer->import($user, $data['csv'], (int) $data['mois'], (int) $data['annee']);
 
         ActivityLog::create([
-            'user_id'     => Auth::id(),
-            'action'      => 'import_csv_depenses',
+            'user_id' => Auth::id(),
+            'action' => 'import_csv_depenses',
             'description' => "Import CSV : {$result['imported']} dépense(s), {$result['skipped']} ignorée(s).",
-            'ip_address'  => $request->ip(),
-            'meta'        => ['errors' => array_slice($result['errors'], 0, 20)],
+            'ip_address' => $request->ip(),
+            'meta' => ['errors' => array_slice($result['errors'], 0, 20)],
         ]);
 
         $msg = "{$result['imported']} dépense(s) importée(s).";

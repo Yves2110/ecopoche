@@ -72,7 +72,7 @@
             <span class="text-[10px] bg-[#ede9fe] text-[#5b21b6] font-bold px-2 py-0.5 rounded-full">Réserve bonus</span>
         </div>
         <p class="kpi-label text-[#5b21b6]">Réserve bonus / extras</p>
-        <p class="kpi-value text-[#5b21b6]">{{ number_format((int)$totalReserve, 0, ',', ' ') }} FCFA</p>
+        <p class="kpi-value text-[#5b21b6]">{{ number_format((int)($soldeReserve ?? $totalReserve), 0, ',', ' ') }} FCFA</p>
     </div>
 
     {{-- Total épargne : salaire + bonus réserve --}}
@@ -169,9 +169,13 @@
                 <span class="material-symbols-outlined text-[#006c49]">add_circle</span>
                 Ajouter un revenu variable
             </h3>
-            <p class="text-xs text-[#6B7280] mb-4">Bonus, prime, freelance, vente... Les <strong>70%</strong> sont mis en réserve, les <strong>30%</strong> restants sont dépensables ce mois.</p>
+            @php
+                $quotaTaux = (int) (auth()->user()->quota_taux ?? 30);
+                $reserveTaux = 100 - $quotaTaux;
+            @endphp
+            <p class="text-xs text-[#6B7280] mb-4">Bonus, prime, freelance, vente... Les <strong>{{ $reserveTaux }}%</strong> sont mis en réserve, les <strong>{{ $quotaTaux }}%</strong> restants sont dépensables ce mois.</p>
 
-            <form method="POST" action="{{ route('revenus.store') }}" x-data="{ montant: '', quota: 0, dispo: 0 }" class="space-y-4">
+            <form method="POST" action="{{ route('revenus.store') }}" x-data="{ montant: '', quota: 0, dispo: 0, taux: {{ $quotaTaux }} }" class="space-y-4">
                 @csrf
                 <input type="hidden" name="mois"  value="{{ $mois }}" />
                 <input type="hidden" name="annee" value="{{ $annee }}" />
@@ -200,7 +204,7 @@
                         <span class="pl-3 text-xs font-bold text-[#6B7280] whitespace-nowrap select-none">FCFA</span>
                         <input type="number" name="montant_brut" min="1" step="1"
                                x-model="montant"
-                               @input="montant = Math.floor(montant); quota = Math.round(montant * 0.30); dispo = montant - quota"
+                               @input="montant = Math.floor(montant); quota = Math.round(montant * taux / 100); dispo = montant - quota"
                                inputmode="numeric" pattern="[0-9]*"
                                class="flex-1 pr-3 py-2.5 text-sm bg-transparent outline-none"
                                placeholder="Ex: 150 000" />
@@ -210,11 +214,11 @@
                 {{-- Visualisation quota en temps réel --}}
                 <div x-show="montant > 0" class="grid grid-cols-2 gap-3 p-3 bg-[#F8FAFC] rounded-lg border border-[#E5E7EB]">
                     <div class="text-center">
-                        <p class="text-[10px] font-bold uppercase text-[#006c49] tracking-wide">Dépensable (30%)</p>
+                        <p class="text-[10px] font-bold uppercase text-[#006c49] tracking-wide">Dépensable ({{ $quotaTaux }}%)</p>
                         <p class="font-headline font-bold text-sm text-[#006c49]" x-text="Number(quota).toLocaleString('fr-FR') + ' FCFA'"></p>
                     </div>
                     <div class="text-center border-l border-[#E5E7EB]">
-                        <p class="text-[10px] font-bold uppercase text-[#5b21b6] tracking-wide">Réserve (70%)</p>
+                        <p class="text-[10px] font-bold uppercase text-[#5b21b6] tracking-wide">Réserve ({{ $reserveTaux }}%)</p>
                         <p class="font-headline font-bold text-sm text-[#5b21b6]" x-text="Number(dispo).toLocaleString('fr-FR') + ' FCFA'"></p>
                     </div>
                 </div>
@@ -324,15 +328,15 @@
                     @elseif($revenu->quota_applique)
                     <div class="mt-2 ml-12 flex items-center gap-3 flex-wrap">
                         <span class="text-[10px] bg-[#d1fae5] text-[#065f46] font-bold px-2 py-0.5 rounded-full">
-                            Dépensable ({{ auth()->user()->quota_taux ?? 30 }}%) : {{ number_format((int)$revenu->montant_quota, 0, ',', ' ') }} FCFA
+                            Dépensable : {{ number_format((int)$revenu->montantDepensable(), 0, ',', ' ') }} FCFA
                         </span>
                         <span class="text-[10px] bg-[#ede9fe] text-[#5b21b6] font-bold px-2 py-0.5 rounded-full">
-                            Réserve (70%) : {{ number_format((int)$revenu->montant_dispo, 0, ',', ' ') }} FCFA
+                            Réserve ({{ 100 - (auth()->user()->quota_taux ?? 30) }}%) : {{ number_format((int)$revenu->montantReserve(), 0, ',', ' ') }} FCFA
                         </span>
-                        @if(optional($revenu->quotaLog)->reserve_restante > 0)
+                        @if(!($estPeriodePassee ?? false) && $revenu->montantReserve() > 0)
                         <button @click="debloquerOpen = !debloquerOpen"
                                 class="text-[10px] text-[#002452] font-bold underline hover:text-[#006c49]">
-                            Débloquer ({{ number_format((int)optional($revenu->quotaLog)->reserve_restante, 0, ',', ' ') }} FCFA dispo) →
+                            Débloquer ({{ number_format((int)$revenu->montantReserve(), 0, ',', ' ') }} FCFA dispo) →
                         </button>
                         @endif
                     </div>
@@ -345,7 +349,7 @@
                                 <div>
                                     <label class="text-[10px] font-bold text-[#6B7280] uppercase">Montant à débloquer</label>
                                     <input type="number" name="montant" min="1" step="1"
-                                           max="{{ (int)(optional($revenu->quotaLog)->reserve_restante ?? 0) }}"
+                                           max="{{ (int) $revenu->montantReserve() }}"
                                            inputmode="numeric" pattern="[0-9]*"
                                            placeholder="Ex: 5 000"
                                            class="w-full px-2 py-1.5 border border-[#ede9fe] rounded text-xs focus:outline-none focus:border-[#6366F1]" />

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Mail;
 
 class VerifierBudgetsCritiques extends Command
 {
-    protected $signature   = 'ecopoche:verifier-budgets-critiques';
+    protected $signature = 'ecopoche:verifier-budgets-critiques';
+
     protected $description = 'Envoie un email d\'alerte aux utilisateurs dont le budget est en zone critique (>= 90%)';
 
     public function handle(): void
@@ -27,25 +28,29 @@ class VerifierBudgetsCritiques extends Command
                 ->where('annee', $periode['annee'])
                 ->first();
 
-            if (!$budget) continue;
+            if (! $budget) {
+                continue;
+            }
 
-            $revenus         = $budget->revenus()->get();
+            $revenus = $budget->revenus()->with('quotaLog')->get();
             $totalDepensable = Revenu::sumDepensable($revenus);
-            $salaire         = (float) $budget->salaire_fixe;
-            $epargneSalaire  = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
-            $budgetTotal     = $salaire - $epargneSalaire + $totalDepensable;
-            $totalDepenses   = (float) $budget->depenses()->sum('montant');
-            $solde           = $budgetTotal - $totalDepenses;
-            $ratio           = $budgetTotal > 0 ? $totalDepenses / $budgetTotal : 0;
+            $salaire = (float) $budget->salaire_fixe;
+            $epargneSalaire = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
+            $budgetTotal = $salaire - $epargneSalaire + $totalDepensable;
+            $totalDepenses = (float) $budget->depenses()->sum('montant');
+            $solde = $budgetTotal - $totalDepenses;
+            $ratio = $budgetTotal > 0 ? $totalDepenses / $budgetTotal : 0;
 
             // Seuil : solde négatif OU ratio >= 90%
-            if ($solde >= 0 && $ratio < 0.90) continue;
+            if ($solde >= 0 && $ratio < 0.90) {
+                continue;
+            }
 
             Mail::to($user->email)->send(new AlerteSoldeRouge(
-                user:        $user,
-                budget:      $budget,
-                solde:       $solde,
-                ratio:       $ratio,
+                user: $user,
+                budget: $budget,
+                solde: $solde,
+                ratio: $ratio,
                 budgetTotal: $budgetTotal,
             ));
 

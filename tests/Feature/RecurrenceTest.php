@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Budget;
 use App\Models\Categorie;
+use App\Models\Depense;
 use App\Models\Recurrence;
 use App\Models\User;
 use App\Services\RecurrenceService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -34,16 +36,16 @@ class RecurrenceTest extends TestCase
     public function test_can_create_depense_recurrence(): void
     {
         $this->post(route('profil.recurrences.store'), [
-            'type'         => 'depense',
+            'type' => 'depense',
             'categorie_id' => $this->categorie->id,
-            'montant'      => 150000,
+            'montant' => 150000,
             'jour_du_mois' => 1,
-            'libelle'      => 'Loyer mensuel',
+            'libelle' => 'Loyer mensuel',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('recurrences', [
             'user_id' => $this->user->id,
-            'type'    => 'depense',
+            'type' => 'depense',
             'montant' => 150000,
         ]);
     }
@@ -52,18 +54,18 @@ class RecurrenceTest extends TestCase
     {
         Budget::factory()->create([
             'user_id' => $this->user->id,
-            'mois'    => now()->month,
-            'annee'   => now()->year,
+            'mois' => now()->month,
+            'annee' => now()->year,
         ]);
 
         $rec = Recurrence::create([
-            'user_id'      => $this->user->id,
-            'type'         => 'depense',
+            'user_id' => $this->user->id,
+            'type' => 'depense',
             'categorie_id' => $this->categorie->id,
-            'montant'      => 50000,
+            'montant' => 50000,
             'jour_du_mois' => 1,
-            'libelle'      => 'Test',
-            'is_active'    => true,
+            'libelle' => 'Test',
+            'is_active' => true,
         ]);
 
         $ok = RecurrenceService::genererUne($this->user, $rec, now());
@@ -76,5 +78,50 @@ class RecurrenceTest extends TestCase
     public function test_generer_command_runs(): void
     {
         $this->artisan('ecopoche:generer-recurrences')->assertSuccessful();
+    }
+
+    public function test_generate_now_does_not_duplicate(): void
+    {
+        $rec = Recurrence::create([
+            'user_id' => $this->user->id,
+            'type' => 'depense',
+            'categorie_id' => $this->categorie->id,
+            'montant' => 25000,
+            'jour_du_mois' => 1,
+            'libelle' => 'Internet',
+            'is_active' => true,
+        ]);
+
+        $this->post(route('profil.recurrences.generer', $rec))->assertRedirect();
+        $this->post(route('profil.recurrences.generer', $rec))->assertRedirect();
+
+        $this->assertEquals(1, $this->user->budgets()->first()?->depenses()->where('montant', 25000)->count()
+            ?? Depense::where('montant', 25000)->count());
+    }
+
+    public function test_recurrence_uses_custom_budget_period(): void
+    {
+        Carbon::setTestNow('2026-06-10');
+        $this->user->update(['jour_debut_mois' => 25]);
+
+        $rec = Recurrence::create([
+            'user_id' => $this->user->id,
+            'type' => 'depense',
+            'categorie_id' => $this->categorie->id,
+            'montant' => 18000,
+            'jour_du_mois' => 1,
+            'libelle' => 'Abo',
+            'is_active' => true,
+        ]);
+
+        $ok = RecurrenceService::genererUne($this->user->fresh(), $rec, now());
+        $this->assertTrue($ok);
+
+        $budget = Budget::where('user_id', $this->user->id)->where('mois', 5)->where('annee', 2026)->first();
+        $this->assertNotNull($budget);
+        $this->assertDatabaseHas('depenses', [
+            'budget_id' => $budget->id,
+            'montant' => 18000,
+        ]);
     }
 }

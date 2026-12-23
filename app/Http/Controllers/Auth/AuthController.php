@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Budget;
 use App\Services\AlerteService;
+use App\Services\BudgetPeriodService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +21,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email'    => ['required', 'email'],
+            'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
 
@@ -32,7 +33,7 @@ class AuthController extends Controller
             $user = Auth::user();
 
             // Compte suspendu : déconnecter immédiatement
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -41,17 +42,18 @@ class AuthController extends Controller
                 ]);
             }
 
+            $periode = BudgetPeriodService::resolvePeriode($user);
             $budget = Budget::firstOrCreate(
-                ['user_id' => $user->id, 'mois' => now()->month, 'annee' => now()->year],
+                ['user_id' => $user->id, 'mois' => $periode['mois'], 'annee' => $periode['annee']],
                 ['salaire_fixe' => 0, 'solde_charges' => 0, 'epargne_objectif' => 0]
             );
             AlerteService::analyserBudget($user, $budget);
 
             ActivityLog::create([
-                'user_id'     => $user->id,
-                'action'      => 'connexion',
+                'user_id' => $user->id,
+                'action' => 'connexion',
                 'description' => 'Connexion réussie.',
-                'ip_address'  => $request->ip(),
+                'ip_address' => $request->ip(),
             ]);
 
             return redirect()->intended(route('dashboard'));
@@ -67,10 +69,10 @@ class AuthController extends Controller
     {
         if (Auth::check()) {
             ActivityLog::create([
-                'user_id'     => Auth::id(),
-                'action'      => 'deconnexion',
+                'user_id' => Auth::id(),
+                'action' => 'deconnexion',
                 'description' => 'Déconnexion du compte.',
-                'ip_address'  => $request->ip(),
+                'ip_address' => $request->ip(),
             ]);
         }
 

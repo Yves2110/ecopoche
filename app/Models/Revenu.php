@@ -16,11 +16,11 @@ class Revenu extends Model
     ];
 
     protected $casts = [
-        'montant_brut'    => 'decimal:2',
-        'montant_quota'   => 'decimal:2',
-        'montant_dispo'   => 'decimal:2',
-        'quota_applique'  => 'boolean',
-        'date'            => 'date',
+        'montant_brut' => 'decimal:2',
+        'montant_quota' => 'decimal:2',
+        'montant_dispo' => 'decimal:2',
+        'quota_applique' => 'boolean',
+        'date' => 'date',
     ];
 
     public function budget(): BelongsTo
@@ -34,21 +34,43 @@ class Revenu extends Model
     }
 
     /**
+     * Montant déjà débloqué depuis la réserve (quota_logs.debloquer).
+     */
+    public function montantDebloque(): float
+    {
+        if (! $this->quota_applique) {
+            return 0.0;
+        }
+
+        $log = $this->relationLoaded('quotaLog')
+            ? $this->quotaLog
+            : $this->quotaLog()->first();
+
+        return (float) ($log?->debloquer ?? 0);
+    }
+
+    /**
      * Part utilisable immédiatement (solde dépensable, dépenses).
-     * - Avec quota 30/70 : montant_quota
+     * - Avec quota : part initiale (montant_quota) + montants débloqués
      * - Sans quota (ex. prêt/emprunt lié) : 100 % dans montant_dispo
      */
     public function montantDepensable(): float
     {
-        return $this->quota_applique
-            ? (float) $this->montant_quota
-            : (float) $this->montant_dispo;
+        if (! $this->quota_applique) {
+            return (float) $this->montant_dispo;
+        }
+
+        return (float) $this->montant_quota + $this->montantDebloque();
     }
 
-    /** Part en réserve bonus (70 %), 0 si pas de quota. */
+    /** Réserve bonus encore bloquée, 0 si pas de quota. */
     public function montantReserve(): float
     {
-        return $this->quota_applique ? (float) $this->montant_dispo : 0.0;
+        if (! $this->quota_applique) {
+            return 0.0;
+        }
+
+        return max(0.0, (float) $this->montant_dispo - $this->montantDebloque());
     }
 
     /** @param  iterable<Revenu>  $revenus */
@@ -83,12 +105,12 @@ class Revenu extends Model
             if (in_array($revenu->type, ['bonus', 'extra'])) {
                 $tauxPct = (int) (auth()->user()?->quota_taux ?? 30);
                 $taux = $tauxPct / 100;
-                $revenu->montant_quota  = round($revenu->montant_brut * $taux, 2);
-                $revenu->montant_dispo  = round($revenu->montant_brut * (1 - $taux), 2);
+                $revenu->montant_quota = round($revenu->montant_brut * $taux, 2);
+                $revenu->montant_dispo = round($revenu->montant_brut * (1 - $taux), 2);
                 $revenu->quota_applique = true;
             } else {
-                $revenu->montant_quota  = 0;
-                $revenu->montant_dispo  = $revenu->montant_brut;
+                $revenu->montant_quota = 0;
+                $revenu->montant_dispo = $revenu->montant_brut;
                 $revenu->quota_applique = false;
             }
         });

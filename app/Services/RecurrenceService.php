@@ -9,14 +9,13 @@ use App\Models\Recurrence;
 use App\Models\Revenu;
 use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 class RecurrenceService
 {
     public static function genererPourUtilisateur(User $user, ?Carbon $date = null): int
     {
         $date = ($date ?? now())->copy();
-        $ym   = $date->format('Y-m');
+        $ym = $date->format('Y-m');
         $count = 0;
 
         $recurrences = Recurrence::where('user_id', $user->id)
@@ -50,9 +49,10 @@ class RecurrenceService
 
         $jour = min($recurrence->jour_du_mois, $date->daysInMonth);
         $dateOp = Carbon::createFromDate($date->year, $date->month, $jour);
+        $periode = BudgetPeriodService::resolvePeriodePourDate($user, $dateOp);
 
         $budget = Budget::firstOrCreate(
-            ['user_id' => $user->id, 'mois' => $date->month, 'annee' => $date->year],
+            ['user_id' => $user->id, 'mois' => $periode['mois'], 'annee' => $periode['annee']],
             ['salaire_fixe' => 0, 'solde_charges' => 0, 'epargne_objectif' => 0]
         );
 
@@ -67,32 +67,40 @@ class RecurrenceService
             }
 
             Depense::create([
-                'budget_id'    => $budget->id,
+                'budget_id' => $budget->id,
                 'categorie_id' => $categorie->id,
-                'montant'      => $recurrence->montant,
-                'date'         => $dateOp,
-                'note'         => $recurrence->libelle ?: 'Récurrent',
-                'imprevue'     => (bool) $recurrence->imprevue,
+                'montant' => $recurrence->montant,
+                'date' => $dateOp,
+                'note' => $recurrence->libelle ?: 'Récurrent',
+                'imprevue' => (bool) $recurrence->imprevue,
             ]);
         } else {
-            Auth::login($user);
-            $revenu = $budget->revenus()->create([
-                'type'        => $recurrence->revenu_type ?? 'extra',
-                'montant_brut'=> $recurrence->montant,
-                'date'        => $dateOp,
-                'description' => $recurrence->libelle ?: 'Récurrent',
-            ]);
+            $tauxPct = (int) ($user->quota_taux ?? 30);
+            $brut = (float) $recurrence->montant;
+            $quota = round($brut * $tauxPct / 100, 2);
+            $reserve = round($brut - $quota, 2);
 
-            if ($revenu->quota_applique && $revenu->quotaLog === null) {
-                QuotaLog::create([
-                    'revenu_id'     => $revenu->id,
-                    'montant_brut'  => $revenu->montant_brut,
-                    'montant_quota' => $revenu->montant_quota,
-                    'montant_dispo' => $revenu->montant_dispo,
-                    'taux'          => (int) ($user->quota_taux ?? 30),
-                    'debloquer'     => 0,
+            $revenu = Revenu::withoutEvents(function () use ($budget, $recurrence, $brut, $quota, $reserve, $dateOp) {
+                return Revenu::create([
+                    'budget_id' => $budget->id,
+                    'type' => $recurrence->revenu_type ?? 'extra',
+                    'montant_brut' => $brut,
+                    'montant_quota' => $quota,
+                    'montant_dispo' => $reserve,
+                    'quota_applique' => true,
+                    'date' => $dateOp,
+                    'description' => $recurrence->libelle ?: 'Récurrent',
                 ]);
-            }
+            });
+
+            QuotaLog::create([
+                'revenu_id' => $revenu->id,
+                'montant_brut' => $revenu->montant_brut,
+                'montant_quota' => $revenu->montant_quota,
+                'montant_dispo' => $revenu->montant_dispo,
+                'taux' => $tauxPct,
+                'debloquer' => 0,
+            ]);
         }
 
         $recurrence->update(['last_generated_ym' => $ym]);

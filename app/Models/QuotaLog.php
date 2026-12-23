@@ -13,11 +13,11 @@ class QuotaLog extends Model
     ];
 
     protected $casts = [
-        'montant_brut'  => 'decimal:2',
+        'montant_brut' => 'decimal:2',
         'montant_quota' => 'decimal:2',
         'montant_dispo' => 'decimal:2',
-        'taux'          => 'decimal:2',
-        'debloquer'     => 'decimal:2',
+        'taux' => 'decimal:2',
+        'debloquer' => 'decimal:2',
     ];
 
     public function revenu(): BelongsTo
@@ -27,6 +27,6 @@ class QuotaLog extends Model
 
     public function getReserveRestanteAttribute(): float
     {
-        return (float) $this->montant_quota - (float) $this->debloquer;
+        return max(0.0, (float) $this->montant_dispo - (float) $this->debloquer);
     }
 }

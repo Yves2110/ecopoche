@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Mail;
 
 class EnvoyerRecapHebdomadaire extends Command
 {
-    protected $signature   = 'ecopoche:recap-hebdomadaire';
+    protected $signature = 'ecopoche:recap-hebdomadaire';
+
     protected $description = 'Envoie le récapitulatif budgétaire hebdomadaire à tous les utilisateurs actifs';
 
     public function handle(): void
@@ -27,25 +28,27 @@ class EnvoyerRecapHebdomadaire extends Command
                 ->where('annee', $periode['annee'])
                 ->first();
 
-            if (!$budget) continue;
+            if (! $budget) {
+                continue;
+            }
 
-            $revenus         = $budget->revenus()->get();
+            $revenus = $budget->revenus()->with('quotaLog')->get();
             $totalDepensable = Revenu::sumDepensable($revenus);
-            $salaire         = (float) $budget->salaire_fixe;
-            $epargneSalaire  = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
-            $budgetTotal     = $salaire - $epargneSalaire + $totalDepensable;
-            $totalDepenses   = (float) $budget->depenses()->sum('montant');
-            $solde           = $budgetTotal - $totalDepenses;
-            $ratio           = $budgetTotal > 0 ? $totalDepenses / $budgetTotal : 0;
+            $salaire = (float) $budget->salaire_fixe;
+            $epargneSalaire = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
+            $budgetTotal = $salaire - $epargneSalaire + $totalDepensable;
+            $totalDepenses = (float) $budget->depenses()->sum('montant');
+            $solde = $budgetTotal - $totalDepenses;
+            $ratio = $budgetTotal > 0 ? $totalDepenses / $budgetTotal : 0;
 
             $topCategories = $budget->depenses()
                 ->with('categorie')
                 ->get()
                 ->groupBy('categorie_id')
-                ->map(fn($items) => [
-                    'nom'   => $items->first()->categorie?->nom ?? 'Autres',
+                ->map(fn ($items) => [
+                    'nom' => $items->first()->categorie?->nom ?? 'Autres',
                     'total' => (float) $items->sum('montant'),
-                    'nb'    => $items->count(),
+                    'nb' => $items->count(),
                 ])
                 ->sortByDesc('total')
                 ->take(5)
@@ -53,12 +56,12 @@ class EnvoyerRecapHebdomadaire extends Command
                 ->toArray();
 
             Mail::to($user->email)->send(new RecapHebdomadaire(
-                user:          $user,
-                budget:        $budget,
+                user: $user,
+                budget: $budget,
                 totalDepenses: $totalDepenses,
-                budgetTotal:   $budgetTotal,
-                solde:         $solde,
-                ratio:         $ratio,
+                budgetTotal: $budgetTotal,
+                solde: $solde,
+                ratio: $ratio,
                 topCategories: $topCategories,
             ));
 

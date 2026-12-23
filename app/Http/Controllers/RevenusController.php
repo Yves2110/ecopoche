@@ -12,7 +12,6 @@ use App\Services\BudgetPeriodService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 
 class RevenusController extends Controller
 {
@@ -35,26 +34,25 @@ class RevenusController extends Controller
         [$debutPeriode, $finPeriode] = BudgetPeriodService::bornes($user, $mois, $annee);
 
         $revenus = $budget->revenus()
+            ->with('quotaLog')
             ->orderByDesc('date')
             ->get()
             ->filter(fn (Revenu $r) => BudgetPeriodService::dateDansPeriode($user, $r->date, $mois, $annee))
             ->values();
-        $bonusRevenus  = $revenus->where('quota_applique', true);
         $totalDepensable = Revenu::sumDepensable($revenus);
-        $totalReserve    = Revenu::sumReserve($revenus);
-        $debloque        = (float) $bonusRevenus->sum(fn ($r) => optional($r->quotaLog)->debloquer ?? 0);
-        $soldeReserve    = $totalReserve - $debloque;
+        $totalReserve = Revenu::sumReserve($revenus);
+        $soldeReserve = $totalReserve;
 
-        $periodeLabel       = BudgetPeriodService::label($user, $mois, $annee);
+        $periodeLabel = BudgetPeriodService::label($user, $mois, $annee);
         $estPeriodeCourante = BudgetPeriodService::estPeriodeCourante($user, $mois, $annee);
-        $estPeriodePassee   = BudgetPeriodService::estPeriodePassee($user, $mois, $annee);
-        $estPeriodeFuture   = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
-        $periodeCourante    = BudgetPeriodService::resolvePeriode($user);
+        $estPeriodePassee = BudgetPeriodService::estPeriodePassee($user, $mois, $annee);
+        $estPeriodeFuture = BudgetPeriodService::estPeriodeFuture($user, $mois, $annee);
+        $periodeCourante = BudgetPeriodService::resolvePeriode($user);
 
         // Épargne programmée sur salaire fixe
         $epargnesSalairePct = (int) ($user->epargne_salaire_pct ?? 0);
-        $epargneSalaire     = (float) round($budget->salaire_fixe * $epargnesSalairePct / 100, 2);
-        $salaireDisponible  = (float) $budget->salaire_fixe - $epargneSalaire;
+        $epargneSalaire = (float) round($budget->salaire_fixe * $epargnesSalairePct / 100, 2);
+        $salaireDisponible = (float) $budget->salaire_fixe - $epargneSalaire;
 
         $prec = BudgetPeriodService::periodePrecedente($mois, $annee);
         $budgetPrecedent = Budget::where('user_id', Auth::id())
@@ -123,24 +121,24 @@ class RevenusController extends Controller
         $budget->update(['salaire_fixe' => $budgetPrec->salaire_fixe]);
 
         ActivityLog::create([
-            'user_id'     => Auth::id(),
-            'action'      => 'salaire_copie_mois_precedent',
-            'description' => 'Salaire repris du mois précédent (' . number_format((int) $budget->salaire_fixe, 0, ',', "\u{00A0}") . ' FCFA).',
-            'ip_address'  => $request->ip(),
-            'meta'        => ['mois' => $mois, 'annee' => $annee],
+            'user_id' => Auth::id(),
+            'action' => 'salaire_copie_mois_precedent',
+            'description' => 'Salaire repris du mois précédent ('.number_format((int) $budget->salaire_fixe, 0, ',', "\u{00A0}").' FCFA).',
+            'ip_address' => $request->ip(),
+            'meta' => ['mois' => $mois, 'annee' => $annee],
         ]);
 
-        return back()->with('success', 'Salaire repris du mois précédent : ' . number_format((int) $budget->salaire_fixe, 0, ',', "\u{00A0}") . ' FCFA.');
+        return back()->with('success', 'Salaire repris du mois précédent : '.number_format((int) $budget->salaire_fixe, 0, ',', "\u{00A0}").' FCFA.');
     }
 
     public function storeRevenu(Request $request)
     {
         $data = $request->validate([
-            'mois'        => ['required', 'integer', 'between:1,12'],
-            'annee'       => ['required', 'integer', 'min:2020'],
-            'type'        => ['required', 'in:bonus,extra'],
-            'montant_brut'=> ['required', 'integer', 'min:1'],
-            'date'        => ['required', 'date'],
+            'mois' => ['required', 'integer', 'between:1,12'],
+            'annee' => ['required', 'integer', 'min:2020'],
+            'type' => ['required', 'in:bonus,extra'],
+            'montant_brut' => ['required', 'integer', 'min:1'],
+            'date' => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -150,7 +148,7 @@ class RevenusController extends Controller
 
         if ((int) $data['mois'] !== $periodeDate['mois'] || (int) $data['annee'] !== $periodeDate['annee']) {
             return back()->withErrors([
-                'date' => 'La date doit correspondre à la période affichée (' . BudgetPeriodService::label($user, (int) $data['mois'], (int) $data['annee']) . ').',
+                'date' => 'La date doit correspondre à la période affichée ('.BudgetPeriodService::label($user, (int) $data['mois'], (int) $data['annee']).').',
             ])->withInput();
         }
 
@@ -165,27 +163,29 @@ class RevenusController extends Controller
         $budget = $this->getBudgetOuCreer($periodeDate['mois'], $periodeDate['annee']);
 
         $revenu = $budget->revenus()->create([
-            'type'        => $data['type'],
-            'montant_brut'=> $data['montant_brut'],
-            'date'        => $data['date'],
+            'type' => $data['type'],
+            'montant_brut' => $data['montant_brut'],
+            'date' => $data['date'],
             'description' => $data['description'] ?? null,
         ]);
 
         if ($revenu->quota_applique) {
             QuotaLog::create([
-                'revenu_id'     => $revenu->id,
-                'montant_brut'  => $revenu->montant_brut,
+                'revenu_id' => $revenu->id,
+                'montant_brut' => $revenu->montant_brut,
                 'montant_quota' => $revenu->montant_quota,
                 'montant_dispo' => $revenu->montant_dispo,
-                'taux'          => 30.00,
-                'debloquer'     => 0,
+                'taux' => (int) ($user->quota_taux ?? 30),
+                'debloquer' => 0,
             ]);
         }
 
         AlerteService::quotaApplique(Auth::user(), $revenu->montant_brut, $revenu->montant_quota, $revenu->montant_dispo);
         AlerteService::analyserBudget(Auth::user(), $budget->fresh());
 
-        return back()->with('success', 'Revenu ajouté. Dépensable ce mois : ' . number_format($revenu->montant_quota, 0, ',', ' ') . ' FCFA (30%) · Réserve : ' . number_format($revenu->montant_dispo, 0, ',', ' ') . ' FCFA (70%).');
+        $taux = (int) ($user->quota_taux ?? 30);
+
+        return back()->with('success', 'Revenu ajouté. Dépensable ce mois : '.number_format($revenu->montant_quota, 0, ',', ' ').' FCFA ('.$taux.'%) · Réserve : '.number_format($revenu->montant_dispo, 0, ',', ' ').' FCFA ('.(100 - $taux).'%).');
     }
 
     public function updateRevenu(Request $request, Revenu $revenu)
@@ -197,10 +197,10 @@ class RevenusController extends Controller
         }
 
         $data = $request->validate([
-            'type'         => ['required', 'in:bonus,extra'],
+            'type' => ['required', 'in:bonus,extra'],
             'montant_brut' => ['required', 'integer', 'min:1'],
-            'date'         => ['required', 'date'],
-            'description'  => ['nullable', 'string', 'max:255'],
+            'date' => ['required', 'date'],
+            'description' => ['nullable', 'string', 'max:255'],
         ]);
 
         $user = Auth::user();
@@ -212,28 +212,29 @@ class RevenusController extends Controller
         }
 
         if (! BudgetPeriodService::dateDansPeriode($user, $date, $budget->mois, $budget->annee)) {
-            return back()->withErrors(['date' => 'La date doit rester dans la période ' . BudgetPeriodService::label($user, $budget->mois, $budget->annee) . '.']);
+            return back()->withErrors(['date' => 'La date doit rester dans la période '.BudgetPeriodService::label($user, $budget->mois, $budget->annee).'.']);
         }
         $tauxPct = (int) ($user->quota_taux ?? 30);
-        $taux    = $tauxPct / 100;
-        $brut    = (float) $data['montant_brut'];
+        $taux = $tauxPct / 100;
+        $brut = (float) $data['montant_brut'];
 
         $revenu->update([
-            'type'           => $data['type'],
-            'montant_brut'   => $brut,
-            'montant_quota'  => round($brut * $taux, 2),
-            'montant_dispo'  => round($brut * (1 - $taux), 2),
+            'type' => $data['type'],
+            'montant_brut' => $brut,
+            'montant_quota' => round($brut * $taux, 2),
+            'montant_dispo' => round($brut * (1 - $taux), 2),
             'quota_applique' => true,
-            'date'           => $data['date'],
-            'description'    => $data['description'] ?? null,
+            'date' => $data['date'],
+            'description' => $data['description'] ?? null,
         ]);
 
         if ($log = $revenu->quotaLog) {
             $log->update([
-                'montant_brut'  => $brut,
+                'montant_brut' => $brut,
                 'montant_quota' => $revenu->montant_quota,
                 'montant_dispo' => $revenu->montant_dispo,
-                'taux'          => $tauxPct,
+                'taux' => $tauxPct,
+                'debloquer' => min((float) $log->debloquer, (float) $revenu->montant_dispo),
             ]);
         }
 
@@ -246,35 +247,58 @@ class RevenusController extends Controller
     {
         $this->authorize('update', $revenu->budget);
 
+        $user = Auth::user();
+        $budget = $revenu->budget;
+
+        if (BudgetPeriodService::estPeriodePassee($user, $budget->mois, $budget->annee)) {
+            return back()->withErrors(['montant' => 'Cette période est clôturée.']);
+        }
+
         $data = $request->validate([
-            'montant'       => ['required', 'integer', 'min:1'],
+            'montant' => ['required', 'integer', 'min:1'],
             'justification' => ['required', 'string', 'min:10', 'max:500'],
         ]);
 
         $log = $revenu->quotaLog;
 
-        if (!$log) {
+        if (! $log) {
             return back()->withErrors(['montant' => 'Aucun quota trouvé pour ce revenu.']);
         }
 
-        $reserveRestante = $log->montant_quota - $log->debloquer;
+        $reserveRestante = (float) $log->reserve_restante;
 
         if ($data['montant'] > $reserveRestante) {
-            return back()->withErrors(['montant' => 'Montant supérieur à la réserve disponible (' . number_format($reserveRestante, 0, ',', ' ') . ' FCFA).']);
+            return back()->withErrors(['montant' => 'Montant supérieur à la réserve disponible ('.number_format($reserveRestante, 0, ',', ' ').' FCFA).']);
         }
 
         $log->update([
-            'debloquer'               => $log->debloquer + $data['montant'],
+            'debloquer' => $log->debloquer + $data['montant'],
             'justification_deblocage' => $data['justification'],
         ]);
 
-        return back()->with('success', number_format($data['montant'], 0, ',', ' ') . ' FCFA débloqués de la réserve.');
+        AlerteService::analyserBudget($user, $budget->fresh());
+
+        return back()->with('success', number_format($data['montant'], 0, ',', ' ').' FCFA débloqués de la réserve.');
     }
 
     public function destroyRevenu(Revenu $revenu)
     {
         $this->authorize('delete', $revenu);
+
+        $user = Auth::user();
+        $budget = $revenu->budget;
+
+        if ($revenu->dette_id || $revenu->remboursement_id) {
+            return back()->withErrors(['revenu' => 'Ce revenu lié à une dette ne peut pas être supprimé ici.']);
+        }
+
+        if (BudgetPeriodService::estPeriodePassee($user, $budget->mois, $budget->annee)) {
+            return back()->withErrors(['revenu' => 'Cette période est clôturée.']);
+        }
+
         $revenu->delete();
+        AlerteService::analyserBudget($user, $budget->fresh());
+
         return back()->with('success', 'Revenu supprimé.');
     }
 }

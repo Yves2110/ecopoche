@@ -27,15 +27,20 @@ class AdminTest extends TestCase
         $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
         $this->actingAs($admin)->post(route('admin.comptes.store'), [
             'prenom' => 'Jean',
-            'nom'    => 'Test',
-            'email'  => 'jean.test@ecopoche.com',
-            'role'   => 'user',
+            'nom' => 'Test',
+            'email' => 'jean.test@ecopoche.com',
+            'role' => 'user',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('users', [
-            'email'                => 'jean.test@ecopoche.com',
+            'email' => 'jean.test@ecopoche.com',
             'must_change_password' => true,
         ]);
+
+        $created = User::where('email', 'jean.test@ecopoche.com')->first();
+        $this->assertNotNull($created);
+        $this->assertTrue($created->categories()->where('nom', 'Imprévus')->exists());
+        $this->assertGreaterThanOrEqual(6, $created->categories()->count());
     }
 
     public function test_cannot_impersonate_super_admin(): void
@@ -52,7 +57,7 @@ class AdminTest extends TestCase
     public function test_impersonation_and_return(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
-        $user  = User::factory()->create(['role' => 'user', 'is_active' => true]);
+        $user = User::factory()->create(['role' => 'user', 'is_active' => true]);
 
         $this->actingAs($admin)->post(route('admin.comptes.impersonner', $user));
         $this->assertAuthenticatedAs($user);

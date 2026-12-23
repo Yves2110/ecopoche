@@ -18,10 +18,10 @@ class Budget extends Model
     ];
 
     protected $casts = [
-        'salaire_fixe'    => 'decimal:2',
-        'solde_charges'   => 'decimal:2',
-        'epargne_objectif'=> 'decimal:2',
-        'archive'         => 'boolean',
+        'salaire_fixe' => 'decimal:2',
+        'solde_charges' => 'decimal:2',
+        'epargne_objectif' => 'decimal:2',
+        'archive' => 'boolean',
     ];
 
     public function user(): BelongsTo
@@ -61,6 +61,6 @@ class Budget extends Model
 
     public function getSoldeReserveAttribute(): float
     {
-        return Revenu::sumReserve($this->revenus()->get());
+        return Revenu::sumReserve($this->revenus()->with('quotaLog')->get());
     }
 }

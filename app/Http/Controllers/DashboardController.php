@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\ResolvesBudgetPeriod;
 use App\Models\Budget;
 use App\Models\Categorie;
-use App\Models\Depense;
-use App\Models\Epargne;
 use App\Models\ObjectifEpargne;
 use App\Models\Revenu;
 use App\Models\User;
@@ -41,13 +39,13 @@ class DashboardController extends Controller
             ->orderBy('ordre')
             ->get();
 
-        $revenus = $budget->revenus()->get();
+        $revenus = $budget->revenus()->with('quotaLog')->get();
         $totalDepensable = Revenu::sumDepensable($revenus);
-        $totalReserve    = Revenu::sumReserve($revenus);
-        $totalDepenses   = (float) $budget->depenses()->sum('montant');
+        $totalReserve = Revenu::sumReserve($revenus);
+        $totalDepenses = (float) $budget->depenses()->sum('montant');
 
         // Épargne du mois = part salaire fixe + solde réserve bonus
-        $epargneSalaire   = (float) ($budget->salaire_fixe * ($user->epargne_salaire_pct ?? 0) / 100);
+        $epargneSalaire = (float) ($budget->salaire_fixe * ($user->epargne_salaire_pct ?? 0) / 100);
 
         // Solde disponible = salaire fixe - épargne programmée + bonus dépensable - dépenses
         $soldeDisponible = (float) $budget->salaire_fixe - $epargneSalaire + $totalDepensable - $totalDepenses;
@@ -58,19 +56,19 @@ class DashboardController extends Controller
         $objectifActif = ObjectifEpargne::where('user_id', $user->id)
             ->where('atteint', false)
             ->where('date_debut', '<=', $dateMois->copy()->endOfMonth())
-            ->where(fn($q) => $q->whereNull('date_fin')->orWhere('date_fin', '>=', $dateMois->copy()->startOfMonth()))
+            ->where(fn ($q) => $q->whereNull('date_fin')->orWhere('date_fin', '>=', $dateMois->copy()->startOfMonth()))
             ->orderBy('date_fin')
             ->first();
 
         $revenuTotal = (float) $budget->salaire_fixe - $epargneSalaire + $totalDepensable;
         $ratioConso = $revenuTotal > 0 ? $totalDepenses / $revenuTotal : 0;
-        $sante = match(true) {
-            $revenuTotal == 0                              => 'neutre',
-            $totalDepenses == 0                            => 'sain',
-            $soldeDisponible <= 0                          => 'critique',
-            $ratioConso >= 0.9                             => 'critique',
-            $ratioConso >= 0.7                             => 'attention',
-            default                                        => 'sain',
+        $sante = match (true) {
+            $revenuTotal == 0 => 'neutre',
+            $totalDepenses == 0 => 'sain',
+            $soldeDisponible <= 0 => 'critique',
+            $ratioConso >= 0.9 => 'critique',
+            $ratioConso >= 0.7 => 'attention',
+            default => 'sain',
         };
 
         [$debutPeriode, $finPeriode] = BudgetPeriodService::bornes($user, $mois, $annee);
@@ -85,22 +83,22 @@ class DashboardController extends Controller
         $depensesParJour = $budget->depenses()
             ->whereBetween('date', [$debut14, $finPeriode])
             ->get()
-            ->groupBy(fn($d) => $d->date->format('Y-m-d'))
-            ->map(fn($items) => (int) $items->sum('montant'));
+            ->groupBy(fn ($d) => $d->date->format('Y-m-d'))
+            ->map(fn ($items) => (int) $items->sum('montant'));
 
         $joursLabels = [];
-        $joursData   = [];
+        $joursData = [];
         $refFin = $estPeriodeCourante ? now() : $finPeriode;
         for ($i = 13; $i >= 0; $i--) {
             $date = $refFin->copy()->subDays($i)->format('Y-m-d');
             $joursLabels[] = Carbon::parse($date)->translatedFormat('d M');
-            $joursData[]   = $depensesParJour[$date] ?? 0;
+            $joursData[] = $depensesParJour[$date] ?? 0;
         }
 
         // Répartition par catégorie : chaque catégorie garde son propre total, et Imprévus
         // affiche le total global de toutes les dépenses marquées imprévues.
         $depensesRepart = $budget->depenses()->with('categorie')->get();
-        $imprevusCat    = $categories->firstWhere('nom', 'Imprévus');
+        $imprevusCat = $categories->firstWhere('nom', 'Imprévus');
 
         $grouped = [];
         foreach ($depensesRepart as $depense) {
@@ -110,8 +108,8 @@ class DashboardController extends Controller
             $key = $cat?->id ?? 'unknown';
             if (! isset($grouped[$key])) {
                 $grouped[$key] = [
-                    'total'   => 0,
-                    'nom'     => $cat?->nom ?? 'Autres',
+                    'total' => 0,
+                    'nom' => $cat?->nom ?? 'Autres',
                     'couleur' => $cat?->couleur ?? '#6B7280',
                 ];
             }
@@ -123,8 +121,8 @@ class DashboardController extends Controller
         if ($imprevusExpenses->isNotEmpty()) {
             $imprevusKey = $imprevusCat?->id ?? 'imprevus';
             $grouped[$imprevusKey] = [
-                'total'   => (int) $imprevusExpenses->sum('montant'),
-                'nom'     => $imprevusCat?->nom ?? 'Imprévus',
+                'total' => (int) $imprevusExpenses->sum('montant'),
+                'nom' => $imprevusCat?->nom ?? 'Imprévus',
                 'couleur' => $imprevusCat?->couleur ?? '#EF4444',
             ];
         }
@@ -156,7 +154,7 @@ class DashboardController extends Controller
         // Stats Emprunts & Prêts (sommes des restants pour les opérations non soldées)
         $dettesActives = $user->dettes()->where('statut', '!=', 'solde')->with('remboursements')->get();
         $emprunts = $dettesActives->where('type', 'emprunt');
-        $prets    = $dettesActives->where('type', 'pret');
+        $prets = $dettesActives->where('type', 'pret');
         // Insights vs période précédente
         $prec = BudgetPeriodService::periodePrecedente($mois, $annee);
         $budgetPrec = Budget::where('user_id', $user->id)
@@ -169,23 +167,23 @@ class DashboardController extends Controller
             : null;
         $topCategorie = $parCategorie->first();
         $joursEcoules = max(1, BudgetPeriodService::joursEcoules($user, $mois, $annee));
-        $joursMois    = max(1, BudgetPeriodService::joursTotal($user, $mois, $annee));
+        $joursMois = max(1, BudgetPeriodService::joursTotal($user, $mois, $annee));
         $projectionDepenses = $joursEcoules > 0
             ? (int) round(($totalDepenses / $joursEcoules) * $joursMois)
             : 0;
 
         $dettesStats = [
-            'emprunts_restant' => (float) $emprunts->sum(fn($d) => $d->montant_restant),
-            'emprunts_count'   => $emprunts->count(),
-            'emprunts_top'     => $emprunts->sortByDesc(fn($d) => $d->montant_restant)->take(3)->map(fn($d) => [
+            'emprunts_restant' => (float) $emprunts->sum(fn ($d) => $d->montant_restant),
+            'emprunts_count' => $emprunts->count(),
+            'emprunts_top' => $emprunts->sortByDesc(fn ($d) => $d->montant_restant)->take(3)->map(fn ($d) => [
                 'partie' => $d->partie, 'restant' => (int) $d->montant_restant,
             ])->values()->toArray(),
-            'prets_restant'    => (float) $prets->sum(fn($d) => $d->montant_restant),
-            'prets_count'      => $prets->count(),
-            'prets_top'        => $prets->sortByDesc(fn($d) => $d->montant_restant)->take(3)->map(fn($d) => [
+            'prets_restant' => (float) $prets->sum(fn ($d) => $d->montant_restant),
+            'prets_count' => $prets->count(),
+            'prets_top' => $prets->sortByDesc(fn ($d) => $d->montant_restant)->take(3)->map(fn ($d) => [
                 'partie' => $d->partie, 'restant' => (int) $d->montant_restant,
             ])->values()->toArray(),
-            'retards'          => $dettesActives->where('statut', 'en_retard')->count(),
+            'retards' => $dettesActives->where('statut', 'en_retard')->count(),
         ];
 
         return view('dashboard', compact(

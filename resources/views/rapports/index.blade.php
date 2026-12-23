@@ -1,13 +1,12 @@
 ﻿<x-layouts.app title="Rapports" pageTitle="Rapports & Exports"
-    pageSubtitle="{{ \Carbon\Carbon::createFromDate($annee, $mois, 1)->translatedFormat('F Y') }}" monthSelector>
+    pageSubtitle="{{ $periodeBudgetLabel ?? \Carbon\Carbon::createFromDate($annee, $mois, 1)->translatedFormat('F Y') }}"
+    monthSelector :period-mois="$mois" :period-annee="$annee" :periode-label="$periodeBudgetLabel ?? null" period-route="rapports.index">
 
 @php
     $periodeLabel = $nbMois === 6 ? '6 derniers mois' : '12 derniers mois';
-    $prevMois  = $mois == 1 ? 12 : $mois - 1;
-    $prevAnnee = $mois == 1 ? $annee - 1 : $annee;
-    $nextMois  = $mois == 12 ? 1 : $mois + 1;
-    $nextAnnee = $mois == 12 ? $annee + 1 : $annee;
 @endphp
+
+<x-period-nav :mois="$mois" :annee="$annee" :periode-label="$periodeBudgetLabel ?? $periodeLabel" route-name="rapports.index" :route-params="['periode' => $nbMois]" class="mb-5" />
 
 <div class="mb-4 p-3 rounded-xl bg-[#F0F4FF] border border-[#E0E7FF] text-xs text-[#374151] flex flex-wrap items-start gap-2">
     <span class="material-symbols-outlined text-[#002452] text-base">info</span>

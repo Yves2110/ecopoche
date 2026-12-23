@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Mail\CompteProvisoire;
 use App\Models\ActivityLog;
-use App\Models\Budget;
 use App\Models\User;
+use Database\Seeders\CategorieSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -23,12 +23,12 @@ class AdminController extends Controller
     private function logAction(User $cible, string $action, string $description, array $meta = []): void
     {
         ActivityLog::create([
-            'user_id'     => $cible->id,
-            'action'      => $action,
+            'user_id' => $cible->id,
+            'action' => $action,
             'description' => $description,
-            'ip_address'  => request()->ip(),
-            'meta'        => array_merge($meta, [
-                'par'        => Auth::id(),
+            'ip_address' => request()->ip(),
+            'meta' => array_merge($meta, [
+                'par' => Auth::id(),
                 'user_agent' => substr((string) request()->userAgent(), 0, 255),
             ]),
         ]);
@@ -36,7 +36,9 @@ class AdminController extends Controller
 
     public function index(Request $request)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
 
         $search = $request->get('q');
         $statut = $request->get('statut', 'tous');
@@ -45,23 +47,26 @@ class AdminController extends Controller
             ->orderBy('created_at', 'desc');
 
         if ($search) {
-            $query->where(fn($q) => $q->where('name', 'like', "%{$search}%")
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
                 ->orWhere('prenom', 'like', "%{$search}%")
                 ->orWhere('nom', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        if ($statut === 'actif') $query->where('is_active', true);
-        elseif ($statut === 'inactif') $query->where('is_active', false);
+        if ($statut === 'actif') {
+            $query->where('is_active', true);
+        } elseif ($statut === 'inactif') {
+            $query->where('is_active', false);
+        }
 
         $users = $query->paginate(20)->withQueryString();
 
         $stats = [
-            'total'        => User::count(),
-            'actifs'       => User::where('is_active', true)->count(),
-            'admins'       => User::whereIn('role', ['admin', 'super_admin'])->count(),
+            'total' => User::count(),
+            'actifs' => User::where('is_active', true)->count(),
+            'admins' => User::whereIn('role', ['admin', 'super_admin'])->count(),
             'utilisateurs' => User::where('role', 'user')->count(),
-            'suspendus'    => User::where('is_active', false)->count(),
+            'suspendus' => User::where('is_active', false)->count(),
         ];
 
         return view('admin.index', compact('users', 'stats', 'search', 'statut'));
@@ -69,35 +74,40 @@ class AdminController extends Controller
 
     public function creerCompte(Request $request)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
 
         $data = $request->validate([
             'prenom' => ['required', 'string', 'max:100'],
-            'nom'    => ['required', 'string', 'max:100'],
-            'email'  => ['required', 'email', 'unique:users,email'],
-            'role'   => ['required', 'in:admin,user'],
+            'nom' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'role' => ['required', 'in:admin,user'],
         ], [
             'prenom.required' => 'Le prénom est obligatoire.',
-            'nom.required'    => 'Le nom est obligatoire.',
+            'nom.required' => 'Le nom est obligatoire.',
         ]);
 
         $mdpProvisoire = Str::random(10);
 
         $user = User::create([
-            'prenom'     => $data['prenom'],
-            'nom'        => $data['nom'],
-            'name'       => trim($data['prenom'] . ' ' . $data['nom']),
-            'email'      => $data['email'],
-            'role'       => $data['role'],
-            'password'             => Hash::make($mdpProvisoire),
+            'prenom' => $data['prenom'],
+            'nom' => $data['nom'],
+            'name' => trim($data['prenom'].' '.$data['nom']),
+            'email' => $data['email'],
+            'role' => $data['role'],
+            'password' => Hash::make($mdpProvisoire),
             'must_change_password' => true,
-            'is_active'            => true,
-            'created_by'           => Auth::id(),
+            'is_active' => true,
+            'created_by' => Auth::id(),
         ]);
+
+        (new CategorieSeeder)->createForUser($user);
 
         try {
             Mail::to($user->email)->send(new CompteProvisoire($user, $mdpProvisoire));
-        } catch (\Throwable) {}
+        } catch (\Throwable) {
+        }
 
         $this->logAction($user, 'compte_cree', "Compte créé par l'administrateur.", ['role' => $data['role']]);
 
@@ -106,13 +116,17 @@ class AdminController extends Controller
 
     public function toggleActif(User $user)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
-        if ($user->id === Auth::id()) return back()->with('error', 'Vous ne pouvez pas désactiver votre propre compte.');
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
+        if ($user->id === Auth::id()) {
+            return back()->with('error', 'Vous ne pouvez pas désactiver votre propre compte.');
+        }
 
-        $user->update(['is_active' => !$user->is_active]);
+        $user->update(['is_active' => ! $user->is_active]);
 
         $action = $user->is_active ? 'compte_reactive' : 'compte_suspendu';
-        $label  = $user->is_active ? 'réactivé' : 'suspendu';
+        $label = $user->is_active ? 'réactivé' : 'suspendu';
         $this->logAction($user, $action, "Compte {$label} par l'administrateur.");
 
         return back()->with('success', "Compte de {$user->full_name} {$label}.");
@@ -120,8 +134,12 @@ class AdminController extends Controller
 
     public function impersonner(User $user)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
-        if ($user->id === Auth::id()) return back();
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
+        if ($user->id === Auth::id()) {
+            return back();
+        }
 
         if ($user->isSuperAdmin()) {
             return back()->with('error', 'Impossible d\'accéder au compte d\'un autre super administrateur.');
@@ -142,10 +160,14 @@ class AdminController extends Controller
     public function stopImpersonner()
     {
         $adminId = session('impersonnation_id');
-        if (!$adminId) return redirect()->route('dashboard');
+        if (! $adminId) {
+            return redirect()->route('dashboard');
+        }
 
         $admin = User::find($adminId);
-        if (!$admin) return redirect()->route('dashboard');
+        if (! $admin) {
+            return redirect()->route('dashboard');
+        }
 
         session()->forget('impersonnation_id');
         Auth::login($admin);
@@ -156,34 +178,36 @@ class AdminController extends Controller
 
     public function editCompte(User $user)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
 
         $data = request()->validate([
-            'prenom'                    => ['required', 'string', 'max:100'],
-            'nom'                       => ['required', 'string', 'max:100'],
-            'email'                     => ['required', 'email', 'unique:users,email,' . $user->id],
-            'role'                      => ['required', 'in:super_admin,admin,user'],
-            'is_active'                 => ['boolean'],
-            'new_password'              => ['nullable', 'string', 'min:8', 'confirmed'],
+            'prenom' => ['required', 'string', 'max:100'],
+            'nom' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'unique:users,email,'.$user->id],
+            'role' => ['required', 'in:super_admin,admin,user'],
+            'is_active' => ['boolean'],
+            'new_password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'new_password_confirmation' => ['nullable', 'string'],
         ], [
             'prenom.required' => 'Le prénom est obligatoire.',
-            'nom.required'    => 'Le nom est obligatoire.',
+            'nom.required' => 'Le nom est obligatoire.',
         ]);
 
         $ancienRole = $user->role;
         $updates = [
-            'prenom'    => $data['prenom'],
-            'nom'       => $data['nom'],
-            'name'      => trim($data['prenom'] . ' ' . $data['nom']),
-            'email'     => $data['email'],
-            'role'      => $data['role'],
+            'prenom' => $data['prenom'],
+            'nom' => $data['nom'],
+            'name' => trim($data['prenom'].' '.$data['nom']),
+            'email' => $data['email'],
+            'role' => $data['role'],
             'is_active' => $data['is_active'] ?? $user->is_active,
         ];
 
         $mdpChange = false;
-        if (!empty($data['new_password'])) {
-            $updates['password']             = Hash::make($data['new_password']);
+        if (! empty($data['new_password'])) {
+            $updates['password'] = Hash::make($data['new_password']);
             $updates['must_change_password'] = true;
             $mdpChange = true;
         }
@@ -191,28 +215,35 @@ class AdminController extends Controller
         $user->update($updates);
 
         $desc = "Compte modifié : rôle {$ancienRole} → {$data['role']}.";
-        if ($mdpChange) $desc .= ' Mot de passe redéfini manuellement.';
+        if ($mdpChange) {
+            $desc .= ' Mot de passe redéfini manuellement.';
+        }
         $this->logAction($user, 'compte_modifie', $desc, ['champs' => array_keys($data)]);
 
         $msg = "Compte de {$user->full_name} mis à jour.";
-        if ($mdpChange) $msg .= ' Mot de passe modifié.';
+        if ($mdpChange) {
+            $msg .= ' Mot de passe modifié.';
+        }
 
         return back()->with('success', $msg);
     }
 
     public function resetPassword(User $user)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
 
         $nouveauMdp = Str::random(10);
         $user->update([
-            'password'             => Hash::make($nouveauMdp),
+            'password' => Hash::make($nouveauMdp),
             'must_change_password' => true,
         ]);
 
         try {
             Mail::to($user->email)->send(new CompteProvisoire($user, $nouveauMdp));
-        } catch (\Throwable) {}
+        } catch (\Throwable) {
+        }
 
         $this->logAction($user, 'mdp_reinitialise', 'Mot de passe réinitialisé par l\'administrateur.');
 
@@ -221,7 +252,9 @@ class AdminController extends Controller
 
     public function logs(User $user)
     {
-        if (!$this->authUser()->isSuperAdmin()) abort(403);
+        if (! $this->authUser()->isSuperAdmin()) {
+            abort(403);
+        }
 
         $logs = ActivityLog::where('user_id', $user->id)
             ->orderByDesc('created_at')

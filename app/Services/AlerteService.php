@@ -32,7 +32,7 @@ class AlerteService
     public static function cloturerAlertesPeriodesExpirees(User $user): int
     {
         $courant = BudgetPeriodService::resolvePeriode($user);
-        $count   = 0;
+        $count = 0;
 
         Alerte::where('user_id', $user->id)
             ->whereNull('lu_at')
@@ -40,8 +40,8 @@ class AlerteService
             ->get()
             ->each(function (Alerte $alerte) use ($courant, &$count) {
                 $meta = is_array($alerte->meta) ? $alerte->meta : [];
-                $m    = $meta['mois'] ?? null;
-                $a    = $meta['annee'] ?? null;
+                $m = $meta['mois'] ?? null;
+                $a = $meta['annee'] ?? null;
                 if ($m === null || ($m == $courant['mois'] && $a == $courant['annee'])) {
                     return;
                 }
@@ -80,36 +80,38 @@ class AlerteService
      */
     public static function analyserBudget(User $user, Budget $budget): void
     {
-        $revenus = $budget->revenus()->get();
+        $revenus = $budget->revenus()->with('quotaLog')->get();
         $totalDepensable = Revenu::sumDepensable($revenus);
-        $totalDepenses   = (float) $budget->depenses()->sum('montant');
-        $salaire         = (float) $budget->salaire_fixe;
-        $epargneSalaire  = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
-        $budgetTotal     = $salaire - $epargneSalaire + $totalDepensable;
-        $solde           = $budgetTotal - $totalDepenses;
+        $totalDepenses = (float) $budget->depenses()->sum('montant');
+        $salaire = (float) $budget->salaire_fixe;
+        $epargneSalaire = $salaire * (($user->epargne_salaire_pct ?? 0) / 100);
+        $budgetTotal = $salaire - $epargneSalaire + $totalDepensable;
+        $solde = $budgetTotal - $totalDepenses;
 
-        if ($budgetTotal <= 0) return;
+        if ($budgetTotal <= 0) {
+            return;
+        }
 
         $ratio = $totalDepenses / $budgetTotal;
 
         // Seuils configurables par l'utilisateur (défauts : 70% / 90%)
         $seuilAttention = ($user->seuil_attention ?? 70) / 100;
-        $seuilCritique  = ($user->seuil_critique  ?? 90) / 100;
-        $seuilPlafond   = ($user->seuil_plafond_cat ?? 80) / 100;
+        $seuilCritique = ($user->seuil_critique ?? 90) / 100;
+        $seuilPlafond = ($user->seuil_plafond_cat ?? 80) / 100;
 
         // ── Santé budgétaire globale ──────────────────────────────────────────
-        $ratioFmt  = number_format($ratio * 100, 0);
-        $soldeFmt  = self::fmt(abs($solde));
+        $ratioFmt = number_format($ratio * 100, 0);
+        $soldeFmt = self::fmt(abs($solde));
         $budgetFmt = self::fmt($budgetTotal);
 
         if ($solde < 0) {
             $depassement = abs($solde);
             $suggestions = AlerteConseilsService::topCategoriesLine($budget);
-            $estNouveau  = self::creer($user, 'critique', 'danger',
-                "Budget dépassé de {$soldeFmt} FCFA ({$ratioFmt}% utilisé sur {$budgetFmt} FCFA)." .
+            $estNouveau = self::creer($user, 'critique', 'danger',
+                "Budget dépassé de {$soldeFmt} FCFA ({$ratioFmt}% utilisé sur {$budgetFmt} FCFA).".
                 ($suggestions ? " Pistes : {$suggestions}" : ' Réduisez vos dépenses immédiatement.'),
                 ['mois' => $budget->mois, 'annee' => $budget->annee, 'solde' => $solde,
-                 'ratio' => $ratio * 100, 'suggestions' => $suggestions],
+                    'ratio' => $ratio * 100, 'suggestions' => $suggestions],
                 $budget
             );
             if ($estNouveau && $user->notifs_email) {
@@ -118,7 +120,7 @@ class AlerteService
                         $user, $budget, $solde, $ratio, $budgetTotal, $suggestions ?: null
                     ));
                 } catch (\Throwable $e) {
-                    Log::error('AlerteService mail solde négatif: ' . $e->getMessage());
+                    Log::error('AlerteService mail solde négatif: '.$e->getMessage());
                 }
             }
         } elseif ($ratio >= $seuilCritique) {
@@ -126,7 +128,7 @@ class AlerteService
             $estNouveau = self::creer($user, 'attention', 'warning',
                 "Seuil critique : {$ratioFmt}% du budget consommé. Il ne reste que {$soldeFmt} FCFA sur {$budgetFmt} FCFA. Évitez toute dépense non essentielle.",
                 ['mois' => $budget->mois, 'annee' => $budget->annee, 'ratio' => $ratio * 100, 'solde' => $solde,
-                 'suggestions' => $suggestionsMail],
+                    'suggestions' => $suggestionsMail],
                 $budget
             );
             if ($estNouveau && $user->notifs_email) {
@@ -135,7 +137,7 @@ class AlerteService
                         $user, $budget, $solde, $ratio, $budgetTotal, $suggestionsMail ?: null
                     ));
                 } catch (\Throwable $e) {
-                    Log::error('AlerteService mail seuil critique: ' . $e->getMessage());
+                    Log::error('AlerteService mail seuil critique: '.$e->getMessage());
                 }
             }
         } elseif ($ratio >= $seuilAttention) {
@@ -160,26 +162,28 @@ class AlerteService
 
         foreach ($depensesParCat as $catId => $items) {
             $cat = $items->first()->categorie;
-            if (!$cat || !$cat->plafond_mensuel || $cat->plafond_mensuel <= 0) continue;
+            if (! $cat || ! $cat->plafond_mensuel || $cat->plafond_mensuel <= 0) {
+                continue;
+            }
 
-            $total   = $items->sum('montant');
-            $pct     = $total / $cat->plafond_mensuel;
-            $pctFmt  = number_format($pct * 100, 0);
+            $total = $items->sum('montant');
+            $pct = $total / $cat->plafond_mensuel;
+            $pctFmt = number_format($pct * 100, 0);
             $restant = max(0, $cat->plafond_mensuel - $total);
 
             if ($pct >= 1.0) {
                 $depasse = $total - $cat->plafond_mensuel;
                 self::creer($user, 'plafond_depasse', 'danger',
-                    "Plafond {$cat->nom} dépassé de " . self::fmt($depasse) . " FCFA ({$pctFmt}% — " . self::fmt($total) . ' / ' . self::fmt($cat->plafond_mensuel) . ' FCFA). Bloquez toute nouvelle dépense dans cette catégorie.',
+                    "Plafond {$cat->nom} dépassé de ".self::fmt($depasse)." FCFA ({$pctFmt}% — ".self::fmt($total).' / '.self::fmt($cat->plafond_mensuel).' FCFA). Bloquez toute nouvelle dépense dans cette catégorie.',
                     ['categorie_id' => $catId, 'categorie' => $cat->nom, 'total' => $total,
-                     'plafond' => $cat->plafond_mensuel, 'depasse' => $depasse, 'pct' => $pctFmt],
+                        'plafond' => $cat->plafond_mensuel, 'depasse' => $depasse, 'pct' => $pctFmt],
                     $budget
                 );
             } elseif ($pct >= $seuilPlafond) {
                 self::creer($user, 'plafond_80', 'warning',
-                    "{$cat->nom} à {$pctFmt}% du plafond. Reste : " . self::fmt($restant) . ' FCFA sur ' . self::fmt($cat->plafond_mensuel) . ' FCFA. Soyez vigilant.',
+                    "{$cat->nom} à {$pctFmt}% du plafond. Reste : ".self::fmt($restant).' FCFA sur '.self::fmt($cat->plafond_mensuel).' FCFA. Soyez vigilant.',
                     ['categorie_id' => $catId, 'categorie' => $cat->nom, 'pct' => $pctFmt,
-                     'restant' => $restant, 'total' => $total, 'plafond' => $cat->plafond_mensuel],
+                        'restant' => $restant, 'total' => $total, 'plafond' => $cat->plafond_mensuel],
                     $budget
                 );
             }
@@ -192,11 +196,11 @@ class AlerteService
                 ? number_format($epargne->reel / $epargne->objectif * 100, 0)
                 : 0;
             self::creer($user, 'epargne_deficit', 'warning',
-                'Objectif épargne non atteint : ' . self::fmt($epargne->reel) . ' / ' . self::fmt($epargne->objectif) .
-                ' FCFA (' . $pctEpargne . '%). Déficit : ' . self::fmt($epargne->deficit) .
+                'Objectif épargne non atteint : '.self::fmt($epargne->reel).' / '.self::fmt($epargne->objectif).
+                ' FCFA ('.$pctEpargne.'%). Déficit : '.self::fmt($epargne->deficit).
                 ' FCFA. Conseil : réduire les dépenses de loisirs ou imprévus pour atteindre l\'objectif.',
                 ['deficit' => $epargne->deficit, 'objectif' => $epargne->objectif,
-                 'reel' => $epargne->reel, 'pct' => $pctEpargne],
+                    'reel' => $epargne->reel, 'pct' => $pctEpargne],
                 $budget
             );
         }
@@ -227,43 +231,49 @@ class AlerteService
                     $dette->update(['statut' => 'en_retard']);
                 }
                 $libelle = $dette->type === 'emprunt' ? 'Emprunt' : 'Prêt';
-                $message = "{$libelle} de {$dette->partie} en retard de " . abs($jours) . " jour(s). Restant : "
-                    . self::fmt($dette->montant_restant) . ' FCFA.';
+                $message = "{$libelle} de {$dette->partie} en retard de ".abs($jours).' jour(s). Restant : '
+                    .self::fmt($dette->montant_restant).' FCFA.';
                 $nouveau = self::creerAlerteDette($user, 'echeance_depassee', 'danger', $message, $dette);
                 if ($nouveau && $user->notifs_email) {
                     try {
                         Mail::to($user->email)->send(new EcheanceDette($user, $dette, 'depassee', $jours));
                     } catch (\Throwable $e) {
-                        Log::error('AlerteService mail échéance dépassée: ' . $e->getMessage());
+                        Log::error('AlerteService mail échéance dépassée: '.$e->getMessage());
                     }
                 }
-                if ($nouveau) $count++;
+                if ($nouveau) {
+                    $count++;
+                }
             } elseif ($jours === 1) {
                 $libelle = $dette->type === 'emprunt' ? 'Emprunt' : 'Prêt';
                 $message = "{$libelle} de {$dette->partie} : échéance demain. Restant : "
-                    . self::fmt($dette->montant_restant) . ' FCFA.';
+                    .self::fmt($dette->montant_restant).' FCFA.';
                 $nouveau = self::creerAlerteDette($user, 'echeance_j1', 'danger', $message, $dette);
                 if ($nouveau && $user->notifs_email) {
                     try {
                         Mail::to($user->email)->send(new EcheanceDette($user, $dette, 'proche', $jours));
                     } catch (\Throwable $e) {
-                        Log::error('AlerteService mail échéance J-1: ' . $e->getMessage());
+                        Log::error('AlerteService mail échéance J-1: '.$e->getMessage());
                     }
                 }
-                if ($nouveau) $count++;
+                if ($nouveau) {
+                    $count++;
+                }
             } elseif ($jours === 7) {
                 $libelle = $dette->type === 'emprunt' ? 'Emprunt' : 'Prêt';
                 $message = "{$libelle} de {$dette->partie} : échéance dans 7 jours. Restant : "
-                    . self::fmt($dette->montant_restant) . ' FCFA.';
+                    .self::fmt($dette->montant_restant).' FCFA.';
                 $nouveau = self::creerAlerteDette($user, 'echeance_proche', 'warning', $message, $dette);
                 if ($nouveau && $user->notifs_email) {
                     try {
                         Mail::to($user->email)->send(new EcheanceDette($user, $dette, 'proche', $jours));
                     } catch (\Throwable $e) {
-                        Log::error('AlerteService mail échéance J-7: ' . $e->getMessage());
+                        Log::error('AlerteService mail échéance J-7: '.$e->getMessage());
                     }
                 }
-                if ($nouveau) $count++;
+                if ($nouveau) {
+                    $count++;
+                }
             }
         }
 
@@ -281,19 +291,22 @@ class AlerteService
             ->get(['id', 'meta'])
             ->contains(function ($a) use ($dette) {
                 $m = is_array($a->meta) ? $a->meta : (json_decode($a->meta ?? '[]', true) ?: []);
+
                 return ($m['dette_id'] ?? null) == $dette->id;
             });
 
-        if (!$exists) {
+        if (! $exists) {
             Alerte::create([
                 'user_id' => $user->id,
-                'type'    => $type,
+                'type' => $type,
                 'gravite' => $gravite,
                 'message' => $message,
-                'meta'    => ['dette_id' => $dette->id, 'partie' => $dette->partie, 'restant' => (float) $dette->montant_restant],
+                'meta' => ['dette_id' => $dette->id, 'partie' => $dette->partie, 'restant' => (float) $dette->montant_restant],
             ]);
+
             return true;
         }
+
         return false;
     }
 
@@ -303,16 +316,16 @@ class AlerteService
     public static function remboursementPartiel(User $user, Dette $dette, float $montant): void
     {
         $libelle = $dette->type === 'emprunt' ? 'emprunt' : 'prêt';
-        $verbe   = $dette->type === 'emprunt' ? 'remboursé' : 'reçu';
-        $message = "Vous avez {$verbe} " . self::fmt($montant) . " FCFA sur l'{$libelle} de {$dette->partie}. Restant : "
-            . self::fmt($dette->montant_restant) . ' FCFA (' . $dette->pct_rembourse . '%).';
+        $verbe = $dette->type === 'emprunt' ? 'remboursé' : 'reçu';
+        $message = "Vous avez {$verbe} ".self::fmt($montant)." FCFA sur l'{$libelle} de {$dette->partie}. Restant : "
+            .self::fmt($dette->montant_restant).' FCFA ('.$dette->pct_rembourse.'%).';
 
         Alerte::create([
             'user_id' => $user->id,
-            'type'    => 'remboursement_partiel',
+            'type' => 'remboursement_partiel',
             'gravite' => 'info',
             'message' => $message,
-            'meta'    => ['dette_id' => $dette->id, 'montant' => $montant, 'restant' => (float) $dette->montant_restant],
+            'meta' => ['dette_id' => $dette->id, 'montant' => $montant, 'restant' => (float) $dette->montant_restant],
         ]);
 
         // Envoi email
@@ -320,7 +333,7 @@ class AlerteService
             try {
                 Mail::to($user->email)->send(new RemboursementDette($user, $dette, $montant, false));
             } catch (\Throwable $e) {
-                Log::error('AlerteService mail remboursement partiel: ' . $e->getMessage());
+                Log::error('AlerteService mail remboursement partiel: '.$e->getMessage());
             }
         }
     }
@@ -332,14 +345,14 @@ class AlerteService
     public static function detteSoldee(User $user, Dette $dette): void
     {
         $libelle = $dette->type === 'emprunt' ? 'emprunt' : 'prêt';
-        $message = "🎉 Bravo ! L'{$libelle} de {$dette->partie} (" . self::fmt($dette->montant_initial) . " FCFA) est entièrement soldé.";
+        $message = "🎉 Bravo ! L'{$libelle} de {$dette->partie} (".self::fmt($dette->montant_initial).' FCFA) est entièrement soldé.';
 
         Alerte::create([
             'user_id' => $user->id,
-            'type'    => 'dette_soldee',
+            'type' => 'dette_soldee',
             'gravite' => 'info',
             'message' => $message,
-            'meta'    => ['dette_id' => $dette->id, 'montant_total' => (float) $dette->montant_initial],
+            'meta' => ['dette_id' => $dette->id, 'montant_total' => (float) $dette->montant_initial],
         ]);
 
         // Envoi email
@@ -347,7 +360,7 @@ class AlerteService
             try {
                 Mail::to($user->email)->send(new RemboursementDette($user, $dette, (float) $dette->montant_initial, true));
             } catch (\Throwable $e) {
-                Log::error('AlerteService mail dette soldée: ' . $e->getMessage());
+                Log::error('AlerteService mail dette soldée: '.$e->getMessage());
             }
         }
 
@@ -373,10 +386,10 @@ class AlerteService
         $tauxReserve = 100 - $taux;
         Alerte::create([
             'user_id' => $user->id,
-            'type'    => 'quota_applique',
+            'type' => 'quota_applique',
             'gravite' => 'info',
-            'message' => "Revenu variable enregistré. Dépensable : " . self::fmt($depensable) . " FCFA ({$taux}%). Réserve bloquée : " . self::fmt($reserve) . " FCFA ({$tauxReserve}%).",
-            'meta'    => ['brut' => $brut, 'depensable' => $depensable, 'reserve' => $reserve, 'taux' => $taux],
+            'message' => 'Revenu variable enregistré. Dépensable : '.self::fmt($depensable)." FCFA ({$taux}%). Réserve bloquée : ".self::fmt($reserve)." FCFA ({$tauxReserve}%).",
+            'meta' => ['brut' => $brut, 'depensable' => $depensable, 'reserve' => $reserve, 'taux' => $taux],
         ]);
     }
 
@@ -392,17 +405,19 @@ class AlerteService
             ->get(['id', 'meta'])
             ->contains(function ($a) use ($budget) {
                 $m = is_array($a->meta) ? $a->meta : (json_decode($a->meta ?? '[]', true) ?: []);
+
                 return ($m['mois'] ?? null) == $budget->mois && ($m['annee'] ?? null) == $budget->annee;
             });
 
-        if (!$exists) {
+        if (! $exists) {
             Alerte::create([
                 'user_id' => $user->id,
-                'type'    => $type,
+                'type' => $type,
                 'gravite' => $gravite,
                 'message' => $message,
-                'meta'    => array_merge($meta, ['mois' => $budget->mois, 'annee' => $budget->annee]),
+                'meta' => array_merge($meta, ['mois' => $budget->mois, 'annee' => $budget->annee]),
             ]);
+
             return true;
         }
 
